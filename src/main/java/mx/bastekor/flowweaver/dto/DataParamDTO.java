@@ -12,7 +12,10 @@ import lombok.ToString;
 @NoArgsConstructor
 @AllArgsConstructor
 public class DataParamDTO {
-    private String key; // Campo a modificar/asignar en persistencia.
-    private String value; // Valor a buscar mediante SPeL o custom.
-    private String defaultValue; // Valor por defecto estático, asignado en caso de no encontrar valor.
+    /** Propiedad "custom" */
+    private String key;
+    /** Valor a buscar mediante SPeL "custom" (no Spring) como valor de "key" */
+    private String value;
+    /** Valor estático (default) a asignar en caso de no encontrar el valor en "value" */
+    private String defaultValue;
 }

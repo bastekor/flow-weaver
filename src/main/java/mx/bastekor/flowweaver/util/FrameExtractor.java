@@ -9,7 +9,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Date;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
@@ -19,7 +19,7 @@ import static org.apache.commons.lang3.StringUtils.EMPTY;
 public class FrameExtractor {
 
     public Map<String, Object> extract(Object obj, int maxDepth) {
-        Map<String, Object> result = new LinkedHashMap<>();
+        Map<String, Object> result = new HashMap<>();
         this.extractRecursive(EMPTY, obj, result, 0, maxDepth);
         return result;
     }

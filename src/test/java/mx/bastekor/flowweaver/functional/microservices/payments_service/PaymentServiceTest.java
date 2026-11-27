@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest(classes = FlowWeaverConfig.class, webEnvironment = WebEnvironment.NONE)
 @TestPropertySource(properties = {
-        "flow-weaver.debug.recursive=false",
-        "flow-weaver.max-depth=5"
+        "flow-weaver.max-depth=5",
+        "flow-weaver.frame.show-errors=true"
 })
 class PaymentServiceTest {
 

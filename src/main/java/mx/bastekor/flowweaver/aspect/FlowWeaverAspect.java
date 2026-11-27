@@ -1,13 +1,12 @@
 package mx.bastekor.flowweaver.aspect;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.annotation.AuditTrail;
 import mx.bastekor.flowweaver.annotation.BusinessLog;
 import mx.bastekor.flowweaver.config.FlowWeaverRootConfig;
-import mx.bastekor.flowweaver.enums.StatusEnum;
 import mx.bastekor.flowweaver.context.AuditTrailContainer;
 import mx.bastekor.flowweaver.context.BusinessLogContainer;
+import mx.bastekor.flowweaver.enums.StatusEnum;
 import mx.bastekor.flowweaver.service.IFlowWeaverAspectService;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -24,7 +23,6 @@ import static mx.bastekor.flowweaver.mapper.SafeSnapshotMapper.mapArgs;
 import static mx.bastekor.flowweaver.mapper.SafeSnapshotMapper.mapObject;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
-@Slf4j
 @Aspect
 @Order(1)
 @Component

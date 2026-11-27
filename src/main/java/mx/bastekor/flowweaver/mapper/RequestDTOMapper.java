@@ -113,6 +113,14 @@ public abstract class RequestDTOMapper {
         };
     }
 
+    public RequestDTO defaultRequestDTO() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setId("ID_ERR#");
+        requestDTO.setGroup("GC_ERR#");
+        requestDTO.setCode("C_ERR#");
+        return requestDTO;
+    }
+
     private void fillInfrastructure(final RequestDTO requestDTO) {
         ResolveHelper.fillAppInfo(requestDTO, environment);
         ResolveHelper.fillInfrastructureInfo(requestDTO, environment);

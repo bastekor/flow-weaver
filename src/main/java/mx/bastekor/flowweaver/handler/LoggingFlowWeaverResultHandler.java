@@ -3,16 +3,13 @@ package mx.bastekor.flowweaver.handler;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.config.FrameConfig;
-import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
+import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.resolver.ResolutionError;
 import mx.bastekor.flowweaver.util.FrameFormatter;
 import org.springframework.stereotype.Component;
 
-import static java.util.Objects.isNull;
-import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.FIELDS_IS_NULL_OR_EMPTY;
-import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.REQUEST_ISNULL;
-import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_FAILURE;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.apache.commons.lang3.StringUtils.LF;
 import static org.springframework.util.CollectionUtils.isEmpty;
 
@@ -27,26 +24,19 @@ public class LoggingFlowWeaverResultHandler implements FlowWeaverResultHandler {
     @Override
     public void handle(final FlowWeaverResponse rs) throws FlowWeaverException {
 
-        if (isNull(rs.getRequestDTO())) {
-            throw new FlowWeaverException(REQUEST_ISNULL, INTERNAL_FAILURE);
-        }
-
-        if (isEmpty(rs.getFields())) {
-            throw new FlowWeaverException(FIELDS_IS_NULL_OR_EMPTY, INTERNAL_FAILURE);
-        }
-
         rs.getFields().put("methodDuration", rs.getMethodSnapshotDTO() == null ? null : rs.getMethodSnapshotDTO().getMethodDuration());
         rs.getFields().put("mappedDuration", rs.getMappedDuration());
 
+        // Podemos validar si el proceso fallo (siempre viene la llave)...
+        String process = rs.getFields().get(PROCESS_STATUS).toString();
+
+        // Único posible error, puede retornar el formateo FlowWeaverException#INTERNAL_ERROR cuando se duplican separadores
         final String frame = frameFormatter.format(rs.getFields(), frameConfig);
 
         final String hashTag = "#".repeat(50);
         final String enDash = "-".repeat(50);
-        final String requestId = "%s|%s|%s".formatted(
-                rs.getRequestDTO().getId(),
-                rs.getRequestDTO().getGroup(),
-                rs.getRequestDTO().getCode()
-        );
+        final String requestId = "%s|%s|%s".formatted(rs.getRequestDTO().getId(), rs.getRequestDTO().getGroup(), rs.getRequestDTO().getCode());
+
         /*
          - Flow Weaver Result(uuid|groupCode|code)...
         ##################################################
@@ -73,7 +63,6 @@ public class LoggingFlowWeaverResultHandler implements FlowWeaverResultHandler {
                         sb.append("\t * key=").append(entry.getKey()).append(", message=").append(error.getMessage()).append(LF);
                         error.getSuggestions().forEach(suggestion -> sb.append("\t\t - suggestion=").append(suggestion).append(LF));
                     });
-            sb.append(hashTag);
         }
         sb.append(hashTag);
         log.info(sb.toString());

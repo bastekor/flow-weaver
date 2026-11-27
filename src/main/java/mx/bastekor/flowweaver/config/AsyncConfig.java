@@ -11,6 +11,10 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
+import static mx.bastekor.flowweaver.context.FlowWeaverContext.clearCurrentThreadContainer;
+import static mx.bastekor.flowweaver.context.FlowWeaverContext.peekThreadContainerExists;
+import static mx.bastekor.flowweaver.context.FlowWeaverContext.setCurrentThreadContainer;
+
 @Slf4j
 @EnableAsync
 @Configuration
@@ -43,12 +47,12 @@ public class AsyncConfig {
             return () -> {
                 String asyncThreadName = Thread.currentThread().getName();
                 // Detectar si ya existe uno en el hijo
-                boolean contextoPrevio = FlowWeaverContext.peekThreadContainerExists();
+                boolean contextoPrevio = peekThreadContainerExists();
 
                 try {
                     if (!contextoPrevio) {
                         // Propagar sólo si el hijo NO tenía uno propio
-                        FlowWeaverContext.setCurrentThreadContainer(parentThreadContainer);
+                        setCurrentThreadContainer(parentThreadContainer);
                         log.debug("Contexto propagado de [{}] a [{}]", parentThreadName, asyncThreadName);
                     }
                     runnable.run();
@@ -56,7 +60,7 @@ public class AsyncConfig {
                 } finally {
                     // Solo limpiar si el hilo async NO heredó el contexto del padre
                     if (!contextoPrevio) {
-                        FlowWeaverContext.clearCurrentThreadContainer();
+                        clearCurrentThreadContainer();
                     }
                 }
             };

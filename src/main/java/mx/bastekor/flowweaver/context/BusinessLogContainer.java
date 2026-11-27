@@ -13,7 +13,8 @@ import static java.util.UUID.randomUUID;
 
 public class BusinessLogContainer {
 
-    private final Instant instant;
+    private Instant end;
+    private final Instant start;
 
     @Getter
     private final String id;
@@ -38,7 +39,7 @@ public class BusinessLogContainer {
     private String response;
 
     public BusinessLogContainer(String correlationId, String group, String code) {
-        this.instant = now();
+        this.start = now();
         this.id = randomUUID().toString();
         this.group = group;
         this.code = code;
@@ -46,6 +47,9 @@ public class BusinessLogContainer {
     }
 
     public String getDuration() {
-        return Util.getDuration(instant, now());
+        if (this.end == null) {
+            this.end = now();
+        }
+        return Util.getDuration(start, end);
     }
 }

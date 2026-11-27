@@ -15,7 +15,8 @@ import static java.time.Instant.now;
 @ToString
 public class AuditTrailContainer {
 
-    private final Instant instant;
+    private Instant end;
+    private final Instant start;
 
     @Getter
     private final String id;
@@ -49,12 +50,15 @@ public class AuditTrailContainer {
     private String response;
 
     public AuditTrailContainer() {
-        this.instant = now();
+        this.start = now();
         this.id = UUID.randomUUID().toString();
     }
 
     public String getDuration() {
-        return Util.getDuration(instant, now());
+        if (this.end == null) {
+            this.end = now();
+        }
+        return Util.getDuration(start, end);
     }
 
     public void fillInFields(String groupCode, String parentCode, String correlationId, String code) {

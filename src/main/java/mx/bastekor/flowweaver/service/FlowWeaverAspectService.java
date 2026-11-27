@@ -4,36 +4,39 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.config.FlowWeaverRootConfig;
 import mx.bastekor.flowweaver.config.FrameConfig;
+import mx.bastekor.flowweaver.context.AuditTrailContainer;
+import mx.bastekor.flowweaver.context.BusinessLogContainer;
 import mx.bastekor.flowweaver.dto.AuditTrailDTO;
-import mx.bastekor.flowweaver.dto.RequestDTO;
+import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.mapper.RequestDTOMapper;
-import mx.bastekor.flowweaver.context.AuditTrailContainer;
-import mx.bastekor.flowweaver.context.BusinessLogContainer;
-import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
 import mx.bastekor.flowweaver.util.FrameExtractor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 
-import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.FIELDS_IS_NULL_OR_EMPTY;
 import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
-import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.REQUEST_ISNULL;
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
+import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_FAILURE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
-import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_FAILURE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_SUCCESS;
 import static mx.bastekor.flowweaver.mapper.SafeSnapshotMapper.toMethodSnapshot;
 import static mx.bastekor.flowweaver.util.Util.getDuration;
 import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FlowWeaverAspectService implements IFlowWeaverAspectService {
+
+    /**
+     * 3 intentos por default, hasta está versión, no configurable
+     */
     private static final int MAX_RECOVERIES = 3;
     private static final String ERROR_MESSAGE = "Error '{}' no manejado, message={}";
 
@@ -61,35 +64,22 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
         final Instant start = Instant.now();
 
         final FlowWeaverResponse rs = new FlowWeaverResponse();
+        final Map<String, Object> defaultFields = new HashMap<>();
+        defaultFields.put(PROCESS_STATUS, INTERNAL_SUCCESS);
 
-        if (object instanceof BusinessLogContainer container) {
-            rs.setMethodSignature(container.getExitSignature());
-            rs.setMethodResponse(container.getResponse());
-            rs.setAnnotationDTO(requestDTOMapper.resolveBusinessLog(container));
-            rs.setRequestDTO(requestDTOMapper.build(container, rs.getAnnotationDTO()));
-        }
-
-        if (object instanceof AuditTrailContainer container) {
-            rs.setMethodSignature(defaultIfBlank(container.getEntrySignature(), container.getExitSignature()));
-            rs.setMethodResponse(container.getResponse());
-            rs.setAnnotationDTO(requestDTOMapper.resolveAuditTrail(container));
-            rs.setRequestDTO(requestDTOMapper.build(container, (AuditTrailDTO) rs.getAnnotationDTO()));
-        }
-        // Retorna mapa vacío si no encuentra datos a extraer
+        this.fillFlowWeaverResponse(object, rs, defaultFields);
         Map<String, Object> fields = frameExtractor.extract(rs.getRequestDTO(), flowWeaverRootConfig.getMaxDepth());
-        rs.setFields(fields);
+        fields.putAll(defaultFields);
 
+        rs.setFields(fields);
         rs.setMethodSnapshotDTO(toMethodSnapshot(rs.getMethodSignature(), rs.getMethodResponse(), methodDuration));
 
         boolean bool = true;
         int count = 0;
+
         while (bool && count <= MAX_RECOVERIES) {
-            rs.setMappedDuration(getDuration(start, Instant.now()));
+            rs.setMappedDuration(getDuration(start, Instant.now())); // Duración del mapeo de datos...
             try {
-                // Solo la primera vez es correcta, las demás son "fallidas" o "erroneas"
-                if (count == 0) {
-                    fields.put(PROCESS_STATUS, INTERNAL_SUCCESS);
-                }
                 flowWeaverResultHandler.handle(rs);
                 bool = false;
             } catch (FlowWeaverException e) {
@@ -97,46 +87,67 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
                 log.error("Error :: {}, message={}", e.getStatus(), e.getMessage());
                 fields.put(PROCESS_STATUS, e.getStatus());
 
-                if (e.getStatus() != null && e.getMessage() != null) {
-                    if (e.getStatus().equals(INTERNAL_FAILURE)) {
-                        if (e.getMessage().equals(REQUEST_ISNULL)) {
-                            rs.setRequestDTO(new RequestDTO());
-                            rs.getRequestDTO().setId("ID_ERR#");
-                            rs.getRequestDTO().setGroup("GC_ERR#");
-                            rs.getRequestDTO().setCode("C_ERR#");
-                        } else if (e.getMessage().equals(FIELDS_IS_NULL_OR_EMPTY)) {
-                            fields.put(PROCESS_STATUS, e.getStatus());
-                            rs.setFields(fields);
-                        } else {
-                            log.error(ERROR_MESSAGE, INTERNAL_FAILURE, e.getMessage(), e);
-                            bool = false;
-                        }
-                    } else if (e.getStatus().equals(INTERNAL_ERROR)) {
-                        if (e.getMessage().contains("entrySeparator ('")) {
-                            frameConfig.setOutputMode(DUAL_LINE);
-                            frameConfig.setEntrySeparator("|");
-                            frameConfig.setPairSeparator("=");
-                            log.warn("Autocorrección del frameConfig: separadores idénticos no válidos en SINGLE_LINE; se restituye outputMode={}, entrySeparator='{}', pairSeparator='{}'", DUAL_LINE, "|", "=");
-                        } else {
-                            log.error(ERROR_MESSAGE, INTERNAL_ERROR, e.getMessage(), e);
-                            bool = false;
-                        }
+                if (e.getStatus().equals(INTERNAL_ERROR)) {
+                    if (e.getMessage().contains("entrySeparator ('")) {
+                        frameConfig.setOutputMode(DUAL_LINE);
+                        frameConfig.setEntrySeparator("|");
+                        frameConfig.setPairSeparator("=");
+                        log.warn("Autocorrección del frameConfig: separadores idénticos no válidos en SINGLE_LINE; se restituye outputMode={}, entrySeparator='{}', pairSeparator='{}'", DUAL_LINE, "|", "=");
                     } else {
-                        log.error(ERROR_MESSAGE, e.getStatus(), e.getMessage(), e);
+                        final String message = "Notificar a soporte (solo sí 'INTERNAL_ERROR' no fue lanzada por implementador) para tratamiento y/o corrección del error.";
+                        log.error(ERROR_MESSAGE, INTERNAL_ERROR, message, e);
                         bool = false;
                     }
+                } else if (e.getStatus().equals(EXTERNAL_FAILURE)) {
+                    // Al no saber como procesar data de un externo en FlowWeaverException, se deja que pase por los "n" reintentos
+                    // esperando que el implementador programe su corrección de comportamiento.
+                    log.error(ERROR_MESSAGE, e.getStatus(), "Intento de corrección '" + count + "' por implementación 'personalizada'.", e);
                 } else {
-                    log.error(ERROR_MESSAGE, "(1)", "La excepción no cuenta con información, se ha lanzado sin motivo de uso", e);
+                    // No vamos a manejar los demás enums (SOURCE_SUCCESS, SOURCE_FAILURE, INTERNAL_SUCCESS, EXTERNAL_SUCCESS)
+                    log.error(ERROR_MESSAGE, e.getStatus(), e.getMessage(), e);
                     bool = false;
                 }
             } catch (Exception ex) {
-                log.error(ERROR_MESSAGE, "(2)", ex.getMessage(), ex);
-                bool = false;
+                /*
+                Deberíamos de tener una implementación (método fallback) en la interfaz para sí o si generar "trazabilidad"
+                de por lo menos lo que flow-weaver logra obtener como registro y ver como manejamos errores/excepciones
+                 */
+                log.error("Error '¡DESCONOCIDO#ALERTA!'... Error type={}, message={}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
+                bool = false; // Si es fallback se deja en true
             }
         }
 
         if (bool) {
-            log.error("Se agotaron los {} reintentos; no se pudo invocar al FlowWeaverResultHandler.", MAX_RECOVERIES);
+            log.error("Se agotaron los '{}' reintentos; no se pudo invocar al FlowWeaverResultHandler.", MAX_RECOVERIES);
+        }
+    }
+
+    private void fillFlowWeaverResponse(final Object object, final FlowWeaverResponse rs, final Map<String, Object> fields) {
+
+        if (object instanceof BusinessLogContainer container) {
+            rs.setMethodSignature(container.getExitSignature());
+            rs.setMethodResponse(container.getResponse());
+            rs.setAnnotationDTO(requestDTOMapper.resolveBusinessLog(container));
+            // Puede ser null en caso de que no logre mapear la anotación o más probable aún, la "configuración".
+            if (rs.getAnnotationDTO() == null) {
+                fields.put(PROCESS_STATUS, INTERNAL_ERROR);
+                rs.setRequestDTO(requestDTOMapper.defaultRequestDTO());
+            } else {
+                rs.setRequestDTO(requestDTOMapper.build(container, rs.getAnnotationDTO()));
+            }
+        }
+
+        if (object instanceof AuditTrailContainer container) {
+            rs.setMethodSignature(defaultIfBlank(container.getEntrySignature(), container.getExitSignature()));
+            rs.setMethodResponse(container.getResponse());
+            rs.setAnnotationDTO(requestDTOMapper.resolveAuditTrail(container));
+            // Puede ser null en caso de que no logre mapear la anotación o más probable aún, la configuración.
+            if (rs.getAnnotationDTO() == null) {
+                fields.put(PROCESS_STATUS, INTERNAL_ERROR);
+                rs.setRequestDTO(requestDTOMapper.defaultRequestDTO());
+            } else {
+                rs.setRequestDTO(requestDTOMapper.build(container, (AuditTrailDTO) rs.getAnnotationDTO()));
+            }
         }
     }
 }
