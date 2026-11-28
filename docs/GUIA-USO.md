@@ -2,7 +2,7 @@
 
 Esta guía explica **cómo consumir** la librería **flow-weaver** desde un proyecto Spring Boot: desde la integración inicial hasta el uso de las anotaciones y la sintaxis de expresiones.
 
-La configuración por *properties* se describe por separado en [`CONFIGURACION.md`](./CONFIGURACION.md). La personalización de la salida se trata en [`PERSONALIZACION.md`](./PERSONALIZACION.md).
+La configuración por *properties* se describe por separado en [`CONFIGURACION.md`](./CONFIGURACION.md). La personalización de la salida se trata en [`PERSONALIZACION.md`](./PERSONALIZACION.md). Ejemplos completos en YAML y `.properties`: [`flow-weaver-complete.example.yml`](./flow-weaver-complete.example.yml) y [`flow-weaver-complete.example.properties`](./flow-weaver-complete.example.properties).
 
 ---
 
@@ -38,7 +38,7 @@ La librería es un JAR de Spring Boot **auto-configurable**. Para usarla basta c
 <dependency>
     <groupId>mx.bastekor</groupId>
     <artifactId>flow-weaver</artifactId>
-    <version>0.1.1-BETA</version>
+    <version>1.0.0.RELEASE</version>
 </dependency>
 ```
 
@@ -82,7 +82,7 @@ Si no defines (o no se resuelve) un código explícito, la librería genera uno 
 
 ### 2.3 Procesamiento asíncrono
 
-`FlowWeaverAspectService` procesa cada log con `@Async("flowWeaverExecutor")`. El executor (`AsyncConfig`) aplica un `TaskDecorator` que propaga el contexto de `FlowWeaverContext` al hilo secundario, de modo que los logs emitidos dentro de la misma ejecución conserven la relación de contexto (ver [§8](#8-contexto-y-propagación)).
+`FlowWeaverAspectService` procesa cada log con `@Async("flowWeaverExecutor")`. El executor (`AsyncConfig`) aplica un `TaskDecorator` que propaga el contexto de `FlowWeaverContext` al hilo secundario, de modo que los logs emitidos dentro de la misma ejecución conserven la relación de contexto (ver [sección 8](#8-contexto-y-propagación)).
 
 ---
 
@@ -102,8 +102,8 @@ Si no defines (o no se resuelve) un código explícito, la librería genera uno 
 | `defaultValue` | `String` | `""` | Fallback de `value` (texto plano). |
 | `exception` | `String` | `""` | Expresión del valor en caso de excepción (contra `exception`). |
 | `defaultException` | `String` | `""` | Fallback de `exception`. |
-| `mode` | `Mode` | `STATIC` | `STATIC`, `DYNAMIC` o `MERGED` (ver [§6](#6-modos-static-dynamic-y-merged)). |
-| `dataOut` | `DataParam[]` | `{}` | Datos de salida personalizados (ver [§5](#5-anotación-dataparam)). |
+| `mode` | `Mode` | `STATIC` | `STATIC`, `DYNAMIC` o `MERGED` (ver [sección 6](#6-modos-static-dynamic-y-merged)). |
+| `dataOut` | `DataParam[]` | `{}` | Datos de salida personalizados (ver [sección 5](#5-anotación-dataparam)). |
 
 **Reglas de evaluación** (aplican a `description`/`value`/`exception` y a los `@DataParam`):
 
@@ -278,7 +278,7 @@ metadata["pedido.id"]         → clave literal que contiene un punto
 `FlowWeaverContext` mantiene un `ThreadContainer` por ejecución (almacenado en el hilo actual), que agrupa el `BusinessLogContainer` actual y sus `AuditTrailContainer`s hijo.
 
 - Al interceptar un `@BusinessLog`, se crea/asigna el `BusinessLogContainer` (`assignBusinessLogContainer`) para el flujo.
-- Los `@AuditTrail` vinculados (por `parentCode`) se asocian a ese contenedor padre; los huérfanos crean un "padrastro" automático (ver [§4.3](#43-audittrail-huérfano-padrastro-automático)).
+- Los `@AuditTrail` vinculados (por `parentCode`) se asocian a ese contenedor padre; los huérfanos crean un "padrastro" automático (ver [sección 4.3](#43-audittrail-huérfano-padrastro-automático)).
 - Al terminar, el contexto se limpia (`clearBusinessLogContainer`).
 
 Como el procesamiento del log es **asíncrono**, `AsyncConfig.FlowWeaverTaskDecorator` propaga el `ThreadContainer` padre al hilo secundario **solo si** el hilo hijo no tiene uno propio, y lo limpia al final. Esto preserva la coherencia de contexto entre la ejecución síncrona del método y el log asíncrono.

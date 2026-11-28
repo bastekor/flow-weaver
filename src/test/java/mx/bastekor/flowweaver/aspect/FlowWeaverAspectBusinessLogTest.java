@@ -7,7 +7,7 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.annotation.BusinessLog;
 import mx.bastekor.flowweaver.annotation.DataParam;
-import mx.bastekor.flowweaver.config.FlowWeaverRootConfig;
+import mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties;
 import mx.bastekor.flowweaver.context.FlowWeaverContext;
 import mx.bastekor.flowweaver.enums.Mode;
 import mx.bastekor.flowweaver.service.IFlowWeaverAspectService;
@@ -62,7 +62,7 @@ class FlowWeaverAspectBusinessLogTest {
     private IFlowWeaverAspectService businessLogAspectService;
 
     @Mock
-    private FlowWeaverRootConfig flowWeaverRootConfig;
+    private FlowWeaverBehaviorProperties behaviorProperties;
 
     @InjectMocks
     private FlowWeaverAspect aspect;
@@ -70,7 +70,7 @@ class FlowWeaverAspectBusinessLogTest {
     @BeforeEach
     void setUp() {
 
-        when(flowWeaverRootConfig.getMaxDepth()).thenReturn(5);
+        when(behaviorProperties.getMaxDepth()).thenReturn(5);
         // Limpiar el contexto antes de cada prueba para evitar interferencias
         FlowWeaverContext.clearCurrentThreadContainer();
         when(joinPoint.getSignature()).thenReturn(methodSignature);

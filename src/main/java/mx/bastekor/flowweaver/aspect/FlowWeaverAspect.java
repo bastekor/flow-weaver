@@ -3,7 +3,7 @@ package mx.bastekor.flowweaver.aspect;
 import lombok.RequiredArgsConstructor;
 import mx.bastekor.flowweaver.annotation.AuditTrail;
 import mx.bastekor.flowweaver.annotation.BusinessLog;
-import mx.bastekor.flowweaver.config.FlowWeaverRootConfig;
+import mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties;
 import mx.bastekor.flowweaver.context.AuditTrailContainer;
 import mx.bastekor.flowweaver.context.BusinessLogContainer;
 import mx.bastekor.flowweaver.enums.StatusEnum;
@@ -29,7 +29,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 @RequiredArgsConstructor
 public class FlowWeaverAspect {
 
-    private final FlowWeaverRootConfig flowWeaverRootConfig;
+    private final FlowWeaverBehaviorProperties behaviorProperties;
     private final IFlowWeaverAspectService flowWeaverAspectService;
 
     /**
@@ -52,8 +52,8 @@ public class FlowWeaverAspect {
             throw throwable;
         } finally {
             blc.setStatus(status);
-            blc.setExitSignature(mapArgs(joinPoint, flowWeaverRootConfig.getMaxDepth()));
-            blc.setResponse(mapObject(response, flowWeaverRootConfig.getMaxDepth()));
+            blc.setExitSignature(mapArgs(joinPoint, behaviorProperties.getMaxDepth()));
+            blc.setResponse(mapObject(response, behaviorProperties.getMaxDepth()));
             blc.setBusinessLog(businessLog);
             flowWeaverAspectService.processBusinessLog(blc);
             clearBusinessLogContainer(blc.getCode());
@@ -72,7 +72,7 @@ public class FlowWeaverAspect {
         StatusEnum status = SOURCE_SUCCESS;
         inAuditTrailContainer.setStatus(status);
         inAuditTrailContainer.setAuditTrail(auditTrail);
-        inAuditTrailContainer.setEntrySignature(mapArgs(joinPoint, flowWeaverRootConfig.getMaxDepth()));
+        inAuditTrailContainer.setEntrySignature(mapArgs(joinPoint, behaviorProperties.getMaxDepth()));
         flowWeaverAspectService.processAuditTrail(inAuditTrailContainer);
 
         // Se crea el objeto de salida antes de invocar al método anotado para obtener duración.
@@ -88,8 +88,8 @@ public class FlowWeaverAspect {
         } finally {
             outAuditTrailContainer.setStatus(status);
             outAuditTrailContainer.setAuditTrail(auditTrail);
-            outAuditTrailContainer.setResponse(mapObject(response, flowWeaverRootConfig.getMaxDepth()));
-            outAuditTrailContainer.setExitSignature(mapArgs(joinPoint, flowWeaverRootConfig.getMaxDepth()));
+            outAuditTrailContainer.setResponse(mapObject(response, behaviorProperties.getMaxDepth()));
+            outAuditTrailContainer.setExitSignature(mapArgs(joinPoint, behaviorProperties.getMaxDepth()));
             flowWeaverAspectService.processAuditTrail(outAuditTrailContainer);
 
             // Eliminamos el "BusinessLogContainer" creado únicamente para estos "AuditTrailContainer"s.

@@ -18,7 +18,7 @@ public class FlowWeaverResponse {
     private String methodSignature;
     /* Respuesta del metodo anotado en JSON */
     private String methodResponse;
-    /* Tiempo que duro el mapeo de los datos durante la interrupcion */
+    /* Tiempo que duro el mapeo de los datos durante la intercepción */
     private String mappedDuration;
     /* Objeto con la firma del metodo anotado */
     private MethodSnapshotDTO<?> methodSnapshotDTO;

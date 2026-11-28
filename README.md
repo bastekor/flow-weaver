@@ -11,8 +11,11 @@ Librería de **Spring Boot auto-configurable** para trazabilidad funcional y aud
 | Documento | Contenido |
 |---|---|
 | [`docs/GUIA-USO.md`](./docs/GUIA-USO.md) | **Guía de uso**: integración, anotaciones (`@BusinessLog`, `@AuditTrail`, `@DataParam`), modos, sintaxis de expresiones y contexto. |
-| [`docs/CONFIGURACION.md`](./docs/CONFIGURACION.md) | Todas las propiedades configurables (`flow-weaver.*`): business-logs, audit-trails, frame y max-depth. Incluye [`application.example.yml`](./docs/application.example.yml). |
+| [`docs/CONFIGURACION.md`](./docs/CONFIGURACION.md) | Todas las propiedades configurables (`flow-weaver.*`): business-logs, audit-trails, frame y behavior (`max-depth`, `max-attempts`, `print-fallback`). Incluye [`application.example.yml`](./docs/application.example.yml). |
+| [`docs/flow-weaver-complete.example.yml`](./docs/flow-weaver-complete.example.yml) | Estructura completa en YAML, con todos los nodos y los `data-*` desglosados. Trae el encabezado para renombrarlo e importarlo desde una aplicación ya montada. |
+| [`docs/flow-weaver-complete.example.properties`](./docs/flow-weaver-complete.example.properties) | El mismo contrato completo en `.properties`, con arreglos indexados y el encabezado de integración equivalente. |
 | [`docs/PERSONALIZACION.md`](./docs/PERSONALIZACION.md) | Punto de extensión `FlowWeaverResultHandler`: cómo personalizar la salida del log. |
+| [`docs/EJEMPLOS.md`](./docs/EJEMPLOS.md) | Ejemplos de uso, contrato de configuración por nodos y cómo importar un archivo de configuración extra sin contaminar `application.yml`. |
 
 ---
 
@@ -24,7 +27,7 @@ Agrega la dependencia y anota un método:
 <dependency>
     <groupId>mx.bastekor</groupId>
     <artifactId>flow-weaver</artifactId>
-    <version>0.1.1-BETA</version>
+    <version>1.0.0.RELEASE</version>
 </dependency>
 ```
 

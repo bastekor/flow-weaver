@@ -1,6 +1,6 @@
 package mx.bastekor.flowweaver.mapper;
 
-import mx.bastekor.flowweaver.config.FlowWeaverRootConfig;
+import mx.bastekor.flowweaver.config.properties.FlowWeaverRootProperties;
 import mx.bastekor.flowweaver.dto.AuditTrailDTO;
 import mx.bastekor.flowweaver.dto.BusinessLogDTO;
 import mx.bastekor.flowweaver.dto.RequestDTO;
@@ -30,7 +30,7 @@ import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 public abstract class RequestDTOMapper {
 
     @Autowired
-    private FlowWeaverRootConfig config;
+    private FlowWeaverRootProperties rootProperties;
 
     @Autowired
     private UtilMapper utilMapper;
@@ -84,11 +84,11 @@ public abstract class RequestDTOMapper {
     public BusinessLogDTO resolveBusinessLog(final BusinessLogContainer container) {
         return switch (container.getBusinessLog().mode()) {
             case STATIC -> createBusinessLogDTO(container);
-            case DYNAMIC -> ofNullable(config.getBusinessLogs())
+            case DYNAMIC -> ofNullable(rootProperties.getBusinessLogs())
                     .map(bl -> bl.get(container.getCode()))
                     .orElse(null);
             case MERGED -> {
-                var dynamic = ofNullable(config.getBusinessLogs())
+                var dynamic = ofNullable(rootProperties.getBusinessLogs())
                         .map(bl -> bl.get(container.getCode()))
                         .orElse(null);
                 var staticDto = createBusinessLogDTO(container);
@@ -100,11 +100,11 @@ public abstract class RequestDTOMapper {
     public AuditTrailDTO resolveAuditTrail(final AuditTrailContainer container) {
         return switch (container.getAuditTrail().mode()) {
             case STATIC -> createAuditTrailDTO(container);
-            case DYNAMIC -> ofNullable(config.getAuditTrails())
+            case DYNAMIC -> ofNullable(rootProperties.getAuditTrails())
                     .map(at -> at.get(container.getCode()))
                     .orElse(null);
             case MERGED -> {
-                var dynamic = ofNullable(config.getAuditTrails())
+                var dynamic = ofNullable(rootProperties.getAuditTrails())
                         .map(at -> at.get(container.getCode()))
                         .orElse(null);
                 var staticDto = createAuditTrailDTO(container);

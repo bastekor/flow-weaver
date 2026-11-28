@@ -6,23 +6,27 @@ import lombok.Getter;
 import lombok.ToString;
 import mx.bastekor.flowweaver.annotation.BusinessLog;
 import mx.bastekor.flowweaver.annotation.DataParam;
-import mx.bastekor.flowweaver.config.FlowWeaverRootConfig;
-import mx.bastekor.flowweaver.config.FrameConfig;
+import mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties;
+import mx.bastekor.flowweaver.config.properties.FlowWeaverFrameProperties;
 import mx.bastekor.flowweaver.dto.BusinessLogDTO;
+import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
 import mx.bastekor.flowweaver.dto.RequestDTO;
 import mx.bastekor.flowweaver.enums.Phase;
 import mx.bastekor.flowweaver.enums.StatusEnum;
+import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.mapper.RequestDTOMapper;
 import mx.bastekor.flowweaver.mapper.SafeSnapshotMapper;
 import mx.bastekor.flowweaver.context.BusinessLogContainer;
 import mx.bastekor.flowweaver.util.FrameExtractor;
+import mx.bastekor.flowweaver.util.FrameFormatter;
 import mx.bastekor.flowweaver.util.SafeSerializer;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,8 +40,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
+import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
+import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_FAILURE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,11 +71,13 @@ class FlowWeaverAspectServiceTest {
     @Mock
     private FrameExtractor frameExtractor;
     @Mock
+    private FrameFormatter frameFormatter;
+    @Mock
     private RequestDTOMapper requestDTOMapper;
     @Mock
-    private FlowWeaverRootConfig flowWeaverRootConfig;
+    private FlowWeaverBehaviorProperties behaviorProperties;
     @Mock
-    private FrameConfig frameConfig;
+    private FlowWeaverFrameProperties frameProperties;
     @Mock
     private FlowWeaverResultHandler flowWeaverResultHandler;
 
@@ -69,13 +85,9 @@ class FlowWeaverAspectServiceTest {
     private FlowWeaverAspectService flowWeaverAspectService;
 
     @BeforeEach
-    void setUp() {
-        when(joinPoint.getSignature()).thenReturn(methodSignature);
-    }
-
-    @BeforeEach
     void setup() {
-        when(flowWeaverRootConfig.getMaxDepth()).thenReturn(5);
+        when(behaviorProperties.getMaxDepth()).thenReturn(5);
+        when(behaviorProperties.getMaxAttempts()).thenReturn(3);
         when(frameExtractor.extract(any(), anyInt())).thenReturn(new LinkedHashMap<>());
     }
 
@@ -95,6 +107,7 @@ class FlowWeaverAspectServiceTest {
 
         Method method = PaymentComponent.class.getMethod("paymentByDebitCard", String.class, double.class, String.class, String.class);
         BusinessLog businessLog = this.getBusinessLogAnnotation(method);
+        when(joinPoint.getSignature()).thenReturn(methodSignature);
         when(methodSignature.getMethod()).thenReturn(method);
         when(joinPoint.getArgs()).thenReturn(new Object[]{"Paguitos NU", 150.0, "5234123443219876", "55443456789988987654"});
 
@@ -127,6 +140,118 @@ class FlowWeaverAspectServiceTest {
         flowWeaverAspectService.processBusinessLog(businessLogContainer);
     }
 
+    @Test
+    void printsFallbackWhenEnabledAndHandlerFailsWithoutRecovery() {
+        stubUnrecoverableHandler();
+
+        when(behaviorProperties.isPrintFallback()).thenReturn(true);
+        when(frameFormatter.format(any(), any())).thenReturn("frame");
+
+        BusinessLogContainer container = new BusinessLogContainer("ID", "GROUP", "CODE");
+        container.setExitSignature("{}");
+        container.setResponse("{}");
+        flowWeaverAspectService.processBusinessLog(container);
+
+        verify(frameFormatter, times(1)).format(any(), any());
+    }
+
+    @Test
+    void doesNotPrintFallbackWhenDisabledAndHandlerFailsWithoutRecovery() {
+        stubUnrecoverableHandler();
+
+        when(behaviorProperties.isPrintFallback()).thenReturn(false);
+
+        BusinessLogContainer container = new BusinessLogContainer("ID", "GROUP", "CODE");
+        container.setExitSignature("{}");
+        container.setResponse("{}");
+        flowWeaverAspectService.processBusinessLog(container);
+
+        verify(frameFormatter, never()).format(any(), any());
+    }
+
+    @Test
+    void retriesRecoverableFailureUntilSuccess() {
+        stubRecoverableHandler();
+        doThrow(new FlowWeaverException("reintentable", EXTERNAL_FAILURE, true))
+                .doNothing()
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        verify(flowWeaverResultHandler, times(2)).handle(any());
+        verify(frameFormatter, never()).format(any(), any());
+    }
+
+    @Test
+    void stopsAfterMaxAttemptsAndPrintsFallbackWithFixedProperties() {
+        when(behaviorProperties.getMaxAttempts()).thenReturn(2);
+        when(behaviorProperties.isPrintFallback()).thenReturn(true);
+        when(frameFormatter.format(any(), any())).thenReturn("frame");
+        stubRecoverableHandler();
+        doThrow(new FlowWeaverException("reintentable", EXTERNAL_FAILURE, true))
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        verify(flowWeaverResultHandler, times(2)).handle(any());
+        ArgumentCaptor<FlowWeaverFrameProperties> propertiesCaptor = ArgumentCaptor.forClass(FlowWeaverFrameProperties.class);
+        verify(frameFormatter, times(1)).format(any(), propertiesCaptor.capture());
+        FlowWeaverFrameProperties used = propertiesCaptor.getValue();
+        assertTrue(used.isShowErrors());
+        assertEquals(DUAL_LINE, used.getOutputMode());
+        assertEquals("|", used.getEntrySeparator());
+        assertEquals("=", used.getPairSeparator());
+        assertNotSame(frameProperties, used);
+    }
+
+    @Test
+    void recordsProcessStatusForUnrecoverableFailure() {
+        stubUnrecoverableHandler();
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        assertEquals(EXTERNAL_FAILURE, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+    }
+
+    private static BusinessLogContainer businessLogContainer() {
+        BusinessLogContainer container = new BusinessLogContainer("ID", "GROUP", "CODE");
+        container.setExitSignature("{}");
+        container.setResponse("{}");
+        return container;
+    }
+
+    private void stubRecoverableHandler() {
+        when(requestDTOMapper.resolveBusinessLog(any(BusinessLogContainer.class)))
+                .thenAnswer(invocation -> new BusinessLogDTO());
+        when(requestDTOMapper.build(any(BusinessLogContainer.class), any(BusinessLogDTO.class)))
+                .thenAnswer(invocation -> {
+                    RequestDTO dto = new RequestDTO();
+                    dto.setId("ID");
+                    dto.setGroup("GROUP");
+                    dto.setCode("CODE");
+                    dto.setResolutions(Map.of());
+                    return dto;
+                });
+    }
+
+    private void stubUnrecoverableHandler() {
+        when(requestDTOMapper.resolveBusinessLog(any(BusinessLogContainer.class)))
+                .thenAnswer(invocation -> new BusinessLogDTO());
+        when(requestDTOMapper.build(any(BusinessLogContainer.class), any(BusinessLogDTO.class)))
+                .thenAnswer(invocation -> {
+                    RequestDTO dto = new RequestDTO();
+                    dto.setId("ID");
+                    dto.setGroup("GROUP");
+                    dto.setCode("CODE");
+                    dto.setResolutions(Map.of());
+                    return dto;
+                });
+        doThrow(new FlowWeaverException("fallo", StatusEnum.EXTERNAL_FAILURE))
+                .when(flowWeaverResultHandler).handle(any());
+    }
+
     private static String buildSnapshot(int maxDepth, Object arg0) throws Exception {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("args0", SafeSerializer.rawValue(arg0, 0, maxDepth));
@@ -134,8 +259,7 @@ class FlowWeaverAspectServiceTest {
     }
 
     private BusinessLog getBusinessLogAnnotation(Method method) {
-        BusinessLog annotation = method.getAnnotation(BusinessLog.class);
-        return annotation;
+        return method.getAnnotation(BusinessLog.class);
     }
 
     static class PaymentComponent {
