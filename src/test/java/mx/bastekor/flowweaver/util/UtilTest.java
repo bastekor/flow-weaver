@@ -105,6 +105,34 @@ class UtilTest {
     }
 
     @Test
+    void normalizeInput_variants() {
+        assertEquals("args0", Util.normalizeInput("arg[0]"));
+        assertEquals("args1", Util.normalizeInput("ARGS1"));
+        assertEquals("args2", Util.normalizeInput("arg_2"));
+        assertEquals("args3", Util.normalizeInput("args-3"));
+        assertEquals("args2.items[0]", Util.normalizeInput("arg_2.items[0]"));
+    }
+
+    @Test
+    void printFormatOfTheResult_nullResolutionsDoesNotThrow() {
+        String result = Util.printFormatOfTheResult("ID|GROUP|CODE", "frame", true, null);
+
+        assertFalse(result.contains("Flow Weaver Errors"));
+    }
+
+    @Test
+    void printFormatOfTheResult_nullSuggestionsDoesNotThrow() {
+        Map<String, ResolutionResult> resolutions = Map.of(
+                "amount", new ResolutionResult(null, null, null, null, null, true, null, null,
+                        new ResolutionError("sin sugerencias", null)));
+
+        String result = Util.printFormatOfTheResult("ID|GROUP|CODE", "frame", true, resolutions);
+
+        assertTrue(result.contains("message=sin sugerencias"));
+        assertFalse(result.contains("- suggestion="));
+    }
+
+    @Test
     void printFormatOfTheResultHidesErrorsWhenDisabled() {
         Map<String, ResolutionResult> resolutions = Map.of(
                 "amount", new ResolutionResult(null, null, null, null, null, true, null, null,

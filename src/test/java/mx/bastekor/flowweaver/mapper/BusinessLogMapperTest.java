@@ -106,7 +106,7 @@ class BusinessLogMapperTest {
     }
 
     @Test
-    void emptyDataOut_returnsEmptyArray() {
+    void emptyDataOut_returnsNull() {
         when(businessLog.dataOut()).thenReturn(new DataParam[0]);
         when(businessLog.description()).thenReturn("d");
         when(businessLog.defaultDescription()).thenReturn("dd");
@@ -120,7 +120,6 @@ class BusinessLogMapperTest {
 
         BusinessLogDTO result = BusinessLogMapper.createBusinessLogDTO(container);
 
-        assertNotNull(result.getDataOut());
-        assertEquals(0, result.getDataOut().length);
+        assertNull(result.getDataOut());
     }
 }

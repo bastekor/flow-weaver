@@ -27,10 +27,16 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 )
 public interface UtilMapper {
 
+    default DataParamDTO mergeDataParamDTO(final DataParamDTO priority, final DataParamDTO fallback) {
+        if (priority == null) return fallback;
+        if (fallback == null) return priority;
+        return mergeDataParamDTOInternal(priority, fallback);
+    }
+
     @Mapping(target = "key", expression = "java(MergeHelper.resolve(priority.getKey(), fallback.getKey()))")
     @Mapping(target = "value", expression = "java(MergeHelper.resolve(priority.getValue(), fallback.getValue()))")
     @Mapping(target = "defaultValue", expression = "java(MergeHelper.resolve(priority.getDefaultValue(), fallback.getDefaultValue()))")
-    DataParamDTO mergeDataParamDTO(DataParamDTO priority, DataParamDTO fallback);
+    DataParamDTO mergeDataParamDTOInternal(DataParamDTO priority, DataParamDTO fallback);
 
     default DataParamDTO[] mergeDataParamDTOArrays(DataParamDTO[] priority, DataParamDTO[] fallback) {
         Map<String, DataParamDTO> fallbackIndex = new HashMap<>();
@@ -64,15 +70,27 @@ public interface UtilMapper {
             }
         }
 
-        return result.toArray(new DataParamDTO[0]);
+        return result.isEmpty() ? null : result.toArray(new DataParamDTO[0]);
+    }
+
+    default DataParamsDTO mergeDataParamsDTO(final DataParamsDTO priority, final DataParamsDTO fallback) {
+        if (priority == null) return fallback;
+        if (fallback == null) return priority;
+        return mergeDataParamsDTOInternal(priority, fallback);
     }
 
     @Mapping(target = "dataIn", expression = "java(mergeDataParamDTOArrays(priority.getDataIn(), fallback.getDataIn()))")
     @Mapping(target = "dataOut", expression = "java(mergeDataParamDTOArrays(priority.getDataOut(), fallback.getDataOut()))")
     @Mapping(target = "dataInOut", expression = "java(mergeDataParamDTOArrays(priority.getDataInOut(), fallback.getDataInOut()))")
-    DataParamsDTO mergeDataParamsDTO(DataParamsDTO priority, DataParamsDTO fallback);
+    DataParamsDTO mergeDataParamsDTOInternal(DataParamsDTO priority, DataParamsDTO fallback);
 
-    @InheritConfiguration(name = "mergeDataParamsDTO")
+    default BusinessLogDTO mergeBusinessLogDTO(final BusinessLogDTO priority, final BusinessLogDTO fallback) {
+        if (priority == null) return fallback;
+        if (fallback == null) return priority;
+        return mergeBusinessLogDTOInternal(priority, fallback);
+    }
+
+    @InheritConfiguration(name = "mergeDataParamsDTOInternal")
     @Mapping(target = "correlationId", ignore = true)
     @Mapping(target = "group", expression = "java(MergeHelper.resolve(priority.getGroup(), fallback.getGroup()))")
     @Mapping(target = "code", expression = "java(MergeHelper.resolve(priority.getCode(), fallback.getCode()))")
@@ -83,9 +101,15 @@ public interface UtilMapper {
     @Mapping(target = "exception", expression = "java(MergeHelper.resolve(priority.getException(), fallback.getException()))")
     @Mapping(target = "defaultException", expression = "java(MergeHelper.resolve(priority.getDefaultException(), fallback.getDefaultException()))")
     @Mapping(target = "mode", expression = "java(MergeHelper.resolve(priority.getMode(), fallback.getMode()))")
-    BusinessLogDTO mergeBusinessLogDTO(BusinessLogDTO priority, BusinessLogDTO fallback);
+    BusinessLogDTO mergeBusinessLogDTOInternal(BusinessLogDTO priority, BusinessLogDTO fallback);
 
-    @InheritConfiguration(name = "mergeBusinessLogDTO")
+    default AuditTrailDTO mergeAuditTrailDTO(final AuditTrailDTO priority, final AuditTrailDTO fallback) {
+        if (priority == null) return fallback;
+        if (fallback == null) return priority;
+        return mergeAuditTrailDTOInternal(priority, fallback);
+    }
+
+    @InheritConfiguration(name = "mergeBusinessLogDTOInternal")
     @Mapping(target = "flowCode", expression = "java(MergeHelper.resolve(priority.getFlowCode(), fallback.getFlowCode()))")
-    AuditTrailDTO mergeAuditTrailDTO(AuditTrailDTO priority, AuditTrailDTO fallback);
+    AuditTrailDTO mergeAuditTrailDTOInternal(AuditTrailDTO priority, AuditTrailDTO fallback);
 }

@@ -48,10 +48,9 @@ class UtilMapperTest {
     }
 
     @Test
-    void mergeDataParamDTOArrays_bothNull_returnsEmptyArray() {
+    void mergeDataParamDTOArrays_bothNull_returnsNull() {
         DataParamDTO[] result = mapper.mergeDataParamDTOArrays(null, null);
-        assertNotNull(result);
-        assertEquals(0, result.length);
+        assertNull(result);
     }
 
     @Test
@@ -141,19 +140,17 @@ class UtilMapperTest {
     }
 
     @Test
-    void mergeDataParamDTOArrays_blankKeyDiscarded_returnsEmptyArray() {
+    void mergeDataParamDTOArrays_blankKeyDiscarded_returnsNull() {
         DataParamDTO[] priority = {aDataParamDTO(" ", "v1", "d1")};
         DataParamDTO[] result = mapper.mergeDataParamDTOArrays(priority, new DataParamDTO[0]);
-        assertNotNull(result);
-        assertEquals(0, result.length);
+        assertNull(result);
     }
 
     @Test
-    void mergeDataParamDTOArrays_emptyKeyDiscarded_returnsEmptyArray() {
+    void mergeDataParamDTOArrays_emptyKeyDiscarded_returnsNull() {
         DataParamDTO[] priority = {aDataParamDTO("", "v1", "d1")};
         DataParamDTO[] result = mapper.mergeDataParamDTOArrays(priority, new DataParamDTO[0]);
-        assertNotNull(result);
-        assertEquals(0, result.length);
+        assertNull(result);
     }
 
     @Test
@@ -193,6 +190,15 @@ class UtilMapperTest {
     @Test
     void mergeDataParamsDTO_bothNull_returnsNull() {
         assertNull(mapper.mergeDataParamsDTO(null, null));
+    }
+
+    @Test
+    void mergeDataParamsDTO_emptyArrays_stayNull() {
+        DataParamsDTO result = mapper.mergeDataParamsDTO(new DataParamsDTO(), new DataParamsDTO());
+
+        assertNull(result.getDataIn());
+        assertNull(result.getDataOut());
+        assertNull(result.getDataInOut());
     }
 
     @Test
@@ -372,5 +378,50 @@ class UtilMapperTest {
         AuditTrailDTO result = mapper.mergeAuditTrailDTO(priority, fallback);
         assertEquals("f-flow", result.getFlowCode());
         assertEquals("f-dd", result.getDefaultDescription());
+    }
+
+    @Test
+    void mergeDataParamDTO_oneNull_returnsTheOther() {
+        DataParamDTO only = aDataParamDTO("k", "v", "d");
+
+        assertSame(only, mapper.mergeDataParamDTO(only, null));
+        assertSame(only, mapper.mergeDataParamDTO(null, only));
+    }
+
+    @Test
+    void mergeDataParamDTOArrays_nullElementsIgnored() {
+        DataParamDTO[] priority = {null, aDataParamDTO("k1", "p-v1", "p-d1"), null};
+        DataParamDTO[] fallback = {null, aDataParamDTO("k2", "f-v2", "f-d2")};
+
+        DataParamDTO[] result = mapper.mergeDataParamDTOArrays(priority, fallback);
+
+        assertEquals(2, result.length);
+        assertEquals("k1", result[0].getKey());
+        assertEquals("k2", result[1].getKey());
+    }
+
+    @Test
+    void mergeDataParamsDTO_oneNull_returnsTheOther() {
+        DataParamsDTO only = aDataParamsDTO(
+                new DataParamDTO[]{aDataParamDTO("k", "v", "d")}, null, null);
+
+        assertSame(only, mapper.mergeDataParamsDTO(only, null));
+        assertSame(only, mapper.mergeDataParamsDTO(null, only));
+    }
+
+    @Test
+    void mergeBusinessLogDTO_oneNull_returnsTheOther() {
+        BusinessLogDTO only = aBusinessLogDTO();
+
+        assertSame(only, mapper.mergeBusinessLogDTO(only, null));
+        assertSame(only, mapper.mergeBusinessLogDTO(null, only));
+    }
+
+    @Test
+    void mergeAuditTrailDTO_oneNull_returnsTheOther() {
+        AuditTrailDTO only = anAuditTrailDTO();
+
+        assertSame(only, mapper.mergeAuditTrailDTO(only, null));
+        assertSame(only, mapper.mergeAuditTrailDTO(null, only));
     }
 }

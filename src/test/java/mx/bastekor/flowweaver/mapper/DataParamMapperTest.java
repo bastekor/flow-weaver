@@ -22,10 +22,9 @@ class DataParamMapperTest {
     }
 
     @Test
-    void emptyArray_returnsEmptyArray() {
+    void emptyArray_returnsNull() {
         DataParamDTO[] result = DataParamMapper.createDataParamsDTO(new DataParam[0]);
-        assertNotNull(result);
-        assertEquals(0, result.length);
+        assertNull(result);
     }
 
     @Test
@@ -50,10 +49,16 @@ class DataParamMapperTest {
 
         DataParamDTO[] result = DataParamMapper.createDataParamsDTO(new DataParam[]{dataParam, null});
 
-        assertEquals(2, result.length);
+        assertEquals(1, result.length);
         assertNotNull(result[0]);
         assertEquals("k", result[0].getKey());
-        assertNull(result[1]);
+    }
+
+    @Test
+    void allNullElements_returnsNull() {
+        DataParamDTO[] result = DataParamMapper.createDataParamsDTO(new DataParam[]{null, null});
+
+        assertNull(result);
     }
 
     @Test

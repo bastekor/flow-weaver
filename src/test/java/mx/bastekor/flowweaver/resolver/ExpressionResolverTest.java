@@ -638,6 +638,34 @@ class ExpressionResolverTest {
         assertEquals("java.lang.String", ExpressionResolver.resolve(MC, "_args[0]._type"));
     }
 
+    @Test
+    void resolveTyped_convertsScopeAndReturnsNullOnFailure() {
+        String json = "{\"response\":{\"status\":\"OK\"}}";
+
+        Map<?, ?> typed = ExpressionResolver.resolveTyped(json, "response", Map.class);
+
+        assertEquals("OK", typed.get("status"));
+        assertNull(ExpressionResolver.resolveTyped(json, "missing", Map.class));
+        assertNull(ExpressionResolver.resolveTyped("no-json", "response", Map.class));
+        assertNull(ExpressionResolver.resolveTyped(json, "response", Integer.class));
+        assertNull(ExpressionResolver.resolveTyped(json, "response", null));
+    }
+
+    @Test
+    void resolveFields_convertsNestedArraysAndMissingScopes() {
+        String json = "{\"_fields\":{\"a\":\"1\",\"nested\":{\"b\":2},\"items\":[1,2],\"nil\":null}}";
+
+        Map<String, Object> fields = ExpressionResolver.resolveFields(json, "_fields");
+
+        assertEquals("1", fields.get("a"));
+        assertEquals(2, ((Map<?, ?>) fields.get("nested")).get("b"));
+        assertEquals(List.of(1, 2), fields.get("items"));
+        assertTrue(fields.containsKey("nil"));
+        assertNull(fields.get("nil"));
+        assertNull(ExpressionResolver.resolveFields(json, "missing"));
+        assertNull(ExpressionResolver.resolveFields("no-json", "_fields"));
+    }
+
     // ===================================================================
     //  Helpers
     // ===================================================================

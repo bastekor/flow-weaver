@@ -92,7 +92,9 @@ public final class Util {
                     .forEach(entry -> {
                         final ResolutionError error = entry.getValue().getError();
                         sb.append("\t * key=").append(entry.getKey()).append(", message=").append(error.getMessage()).append(LF);
-                        error.getSuggestions().forEach(value -> sb.append("\t\t - suggestion=").append(value).append(LF));
+                        if (error.getSuggestions() != null) {
+                            error.getSuggestions().forEach(value -> sb.append("\t\t - suggestion=").append(value).append(LF));
+                        }
                     });
         }
         sb.append(hashTag);

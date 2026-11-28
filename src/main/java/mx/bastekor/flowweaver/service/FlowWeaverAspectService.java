@@ -8,6 +8,7 @@ import mx.bastekor.flowweaver.context.AuditTrailContainer;
 import mx.bastekor.flowweaver.context.BusinessLogContainer;
 import mx.bastekor.flowweaver.dto.AuditTrailDTO;
 import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
+import mx.bastekor.flowweaver.enums.StatusEnum;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.mapper.RequestDTOMapper;
@@ -85,28 +86,29 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
                 log.warn("Intento '{}' fallido; status='{}', message={}", count, e.getStatus(), e.getMessage());
                 count++;
 
-                if (e.getStatus().equals(INTERNAL_ERROR)) {
-                    if (e.isRecoverable() && e.getMessage().contains("entrySeparator ('")) { // únicamente propia de la librería
+                final StatusEnum failureStatus = e.getStatus();
+                if (INTERNAL_ERROR.equals(failureStatus)) {
+                    if (e.isRecoverable() && e.getMessage() != null && e.getMessage().contains("entrySeparator ('")) { // únicamente propia de la librería
                         // La corrección se hizo en LoggingFlowWeaverResultHandler para demostración de correcciones en implementación
                         log.warn("Autocorrección del frameProperties: separadores idénticos no válidos en SINGLE_LINE; se restituye outputMode={}, entrySeparator='{}', pairSeparator='{}'", DUAL_LINE, "|", "=");
                     } else {
-                        fields.put(PROCESS_STATUS, e.getStatus());
+                        fields.put(PROCESS_STATUS, failureStatus);
                         final String message = "Notificar a soporte (solo sí 'INTERNAL_ERROR' no fue lanzado por implementador) para tratamiento y/o corrección del error.";
-                        log.error(ERROR_MESSAGE, e.getStatus(), message, e);
+                        log.error(ERROR_MESSAGE, failureStatus, message, e);
                         this.printLoggingFallback(rs);
                         bool = false;
                     }
-                } else if (e.getStatus().equals(EXTERNAL_FAILURE) || e.getStatus().equals(EXTERNAL_ERROR)) {
+                } else if (EXTERNAL_FAILURE.equals(failureStatus) || EXTERNAL_ERROR.equals(failureStatus)) {
                     if (e.isRecoverable()) {
                         log.warn("Autocorrección (esperada) de implementación personalizada. Intento '{}' ejecutado...", count);
                     } else {
-                        fields.put(PROCESS_STATUS, e.getStatus());
-                        log.error(ERROR_MESSAGE, e.getStatus(), e.getMessage(), e);
+                        fields.put(PROCESS_STATUS, failureStatus);
+                        log.error(ERROR_MESSAGE, failureStatus, e.getMessage(), e);
                         this.printLoggingFallback(rs);
                         bool = false;
                     }
                 } else {
-                    fields.put(PROCESS_STATUS, e.getStatus());
+                    fields.put(PROCESS_STATUS, failureStatus);
                     log.error("El status('{}') no es posible de procesar porque no forma parte de los estados a validar", e.getStatus(), e);
                     this.printLoggingFallback(rs);
                     bool = false;

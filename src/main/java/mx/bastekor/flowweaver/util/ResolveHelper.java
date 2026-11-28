@@ -94,7 +94,7 @@ public final class ResolveHelper {
                                       final DataParamsDTO dtos,
                                       final Map<String, ResolutionResult> resolutions) {
         final DataDTO dataDTO = new DataDTO();
-        if (dtos.getDataInOut() != null) {
+        if (dtos.getDataInOut() != null && dtos.getDataInOut().length > 0) {
             dataDTO.setDataInOut(resolveParams(jsonReq, jsonRes, dtos.getDataInOut(), "data_in_out_", resolutions));
         } else {
             dataDTO.setDataIn(resolveParams(jsonReq, jsonReq, dtos.getDataIn(), "data_in_", resolutions));
@@ -111,10 +111,11 @@ public final class ResolveHelper {
         if (dtos == null) return null;
         Map<String, String> map = new HashMap<>(dtos.length);
         for (DataParamDTO dto : dtos) {
+            if (dto == null || isBlank(dto.getKey())) continue;
             String value = resolve(dto.getValue(), dto.getDefaultValue(), jsonReq, jsonRes, prefix + dto.getKey(), resolutions);
             map.put(dto.getKey(), value);
         }
-        return map;
+        return map.isEmpty() ? null : map;
     }
 
     private static String resolve(final String expression,

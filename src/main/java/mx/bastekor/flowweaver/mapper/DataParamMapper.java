@@ -5,6 +5,9 @@ import lombok.NoArgsConstructor;
 import mx.bastekor.flowweaver.annotation.DataParam;
 import mx.bastekor.flowweaver.dto.DataParamDTO;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class DataParamMapper {
 
@@ -12,20 +15,20 @@ public final class DataParamMapper {
      * Método encargado de crear un array de {@link DataParamDTO} a partir de un array de {@link DataParam}.
      *
      * @param dataParams Array de {@link DataParam}.
-     * @return Array de {@link DataParamDTO}.
+     * @return Array de {@link DataParamDTO}, o {@code null} si no hay elementos.
      */
     public static DataParamDTO[] createDataParamsDTO(DataParam[] dataParams) {
-        if (dataParams == null) {
+        if (dataParams == null || dataParams.length == 0) {
             return null;
         }
 
-        DataParamDTO[] dataParamDTOs = new DataParamDTO[dataParams.length];
-        for (int i = 0; i < dataParams.length; i++) {
-            if (dataParams[i] != null) {
-                dataParamDTOs[i] = createDataParamDTO(dataParams[i]);
+        List<DataParamDTO> result = new ArrayList<>();
+        for (DataParam dataParam : dataParams) {
+            if (dataParam != null) {
+                result.add(createDataParamDTO(dataParam));
             }
         }
-        return dataParamDTOs;
+        return result.isEmpty() ? null : result.toArray(new DataParamDTO[0]);
     }
 
     /**

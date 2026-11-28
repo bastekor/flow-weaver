@@ -8,6 +8,7 @@ import mx.bastekor.flowweaver.annotation.BusinessLog;
 import mx.bastekor.flowweaver.annotation.DataParam;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverFrameProperties;
+import mx.bastekor.flowweaver.dto.AuditTrailDTO;
 import mx.bastekor.flowweaver.dto.BusinessLogDTO;
 import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
 import mx.bastekor.flowweaver.dto.RequestDTO;
@@ -17,6 +18,7 @@ import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.mapper.RequestDTOMapper;
 import mx.bastekor.flowweaver.mapper.SafeSnapshotMapper;
+import mx.bastekor.flowweaver.context.AuditTrailContainer;
 import mx.bastekor.flowweaver.context.BusinessLogContainer;
 import mx.bastekor.flowweaver.util.FrameExtractor;
 import mx.bastekor.flowweaver.util.FrameFormatter;
@@ -42,8 +44,12 @@ import java.util.UUID;
 
 import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
+import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_ERROR;
 import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_FAILURE;
+import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
+import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_SUCCESS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -213,6 +219,149 @@ class FlowWeaverAspectServiceTest {
         ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
         verify(flowWeaverResultHandler).handle(responseCaptor.capture());
         assertEquals(EXTERNAL_FAILURE, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+    }
+
+    @Test
+    void retriesInternalErrorCausedByConflictingSeparatorsWithoutFallback() {
+        stubRecoverableHandler();
+        doThrow(new FlowWeaverException("entrySeparator ('|') no válido", INTERNAL_ERROR, true))
+                .doNothing()
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        verify(flowWeaverResultHandler, times(2)).handle(any());
+        verify(frameFormatter, never()).format(any(), any());
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler, times(2)).handle(responseCaptor.capture());
+        assertEquals(INTERNAL_SUCCESS, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+    }
+
+    @Test
+    void internalErrorRecoverableWithoutSeparatorStopsAndPrintsFallback() {
+        when(behaviorProperties.isPrintFallback()).thenReturn(true);
+        when(frameFormatter.format(any(), any())).thenReturn("frame");
+        stubRecoverableHandler();
+        doThrow(new FlowWeaverException("fallo interno", INTERNAL_ERROR, true))
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        verify(flowWeaverResultHandler, times(1)).handle(any());
+        verify(frameFormatter, times(1)).format(any(), any());
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        assertEquals(INTERNAL_ERROR, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+    }
+
+    @Test
+    void internalErrorNotRecoverableStopsAndPrintsFallback() {
+        when(behaviorProperties.isPrintFallback()).thenReturn(true);
+        when(frameFormatter.format(any(), any())).thenReturn("frame");
+        stubRecoverableHandler();
+        doThrow(new FlowWeaverException("fallo interno", INTERNAL_ERROR))
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        verify(flowWeaverResultHandler, times(1)).handle(any());
+        verify(frameFormatter, times(1)).format(any(), any());
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        assertEquals(INTERNAL_ERROR, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+    }
+
+    @Test
+    void unknownExceptionSetsExternalErrorAndPrintsFallback() {
+        when(behaviorProperties.isPrintFallback()).thenReturn(false);
+        stubRecoverableHandler();
+        doThrow(new IllegalStateException("boom"))
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        verify(flowWeaverResultHandler, times(1)).handle(any());
+        verify(frameFormatter, never()).format(any(), any());
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        assertEquals(EXTERNAL_ERROR, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+    }
+
+    @Test
+    void processAuditTrail_fillsResponseAndCallsHandler() {
+        AuditTrailContainer container = new AuditTrailContainer();
+        container.setGroup("GROUP");
+        container.setParentCode("PARENT");
+        container.setCode("AT");
+        container.setCorrelationId("ID");
+        container.setEntrySignature("{}");
+        container.setStatus(StatusEnum.SOURCE_SUCCESS);
+        when(requestDTOMapper.resolveAuditTrail(any(AuditTrailContainer.class)))
+                .thenAnswer(invocation -> new AuditTrailDTO());
+        when(requestDTOMapper.build(any(AuditTrailContainer.class), any(AuditTrailDTO.class)))
+                .thenAnswer(invocation -> {
+                    RequestDTO dto = new RequestDTO();
+                    dto.setId("ID");
+                    dto.setGroup("GROUP");
+                    dto.setCode("AT");
+                    dto.setResolutions(Map.of());
+                    return dto;
+                });
+
+        flowWeaverAspectService.processAuditTrail(container);
+
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        assertEquals(INTERNAL_SUCCESS, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+        assertEquals(container.getDuration(), responseCaptor.getValue().getMethodSnapshotDTO().getMethodDuration());
+    }
+
+    @Test
+    void unresolvedAnnotation_usesDefaultRequestDTOAndInternalError() {
+        when(requestDTOMapper.resolveBusinessLog(any(BusinessLogContainer.class))).thenReturn(null);
+        when(requestDTOMapper.defaultRequestDTO()).thenAnswer(invocation -> mapperDefaultRequestDTO());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        FlowWeaverResponse response = responseCaptor.getValue();
+        assertEquals(INTERNAL_ERROR, response.getFields().get(PROCESS_STATUS));
+        assertEquals("ID_ERR#", response.getRequestDTO().getId());
+    }
+
+    @Test
+    void externalErrorRecoverable_retriesThenStopsWithoutFallback() {
+        stubRecoverableHandler();
+        doThrow(new FlowWeaverException("reintentable", EXTERNAL_ERROR, true))
+                .doNothing()
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        verify(flowWeaverResultHandler, times(2)).handle(any());
+        verify(frameFormatter, never()).format(any(), any());
+    }
+
+    @Test
+    void exceptionWithNullStatusAndMessage_isHandledWithoutThrowing() {
+        stubRecoverableHandler();
+        doThrow(new FlowWeaverException(null, null))
+                .when(flowWeaverResultHandler).handle(any());
+
+        flowWeaverAspectService.processBusinessLog(businessLogContainer());
+
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        assertNull(responseCaptor.getValue().getFields().get(PROCESS_STATUS));
+    }
+
+    private static RequestDTO mapperDefaultRequestDTO() {
+        RequestDTO dto = new RequestDTO();
+        dto.setId("ID_ERR#");
+        dto.setGroup("GC_ERR#");
+        dto.setCode("C_ERR#");
+        return dto;
     }
 
     private static BusinessLogContainer businessLogContainer() {
