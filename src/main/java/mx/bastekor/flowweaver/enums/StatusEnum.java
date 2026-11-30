@@ -2,34 +2,13 @@ package mx.bastekor.flowweaver.enums;
 
 import lombok.AllArgsConstructor;
 
-/**
- * Enum que representa los posibles estados de un flujo de negocio.
- * <ul>
- *   <li><b>SUCCESS</b>: El flujo de negocio se completó exitosamente.</li>
- *   <li><b>FAILURE</b>: El flujo de negocio no se completó correctamente debido a una condición esperada o controlada.</li>
- *   <li><b>EXCEPTION</b>: Se produjo una excepción lanzada por la librería durante la ejecución del flujo.</li>
- *   <li><b>ERROR</b>: Ocurrió un error no contemplado o inesperado dentro de la librería.</li>
- * </ul>
- */
 @AllArgsConstructor
 public enum StatusEnum {
-    /**
-     * El flujo de negocio se completó exitosamente.
-     */
-    SUCCESS,
-
-    /**
-     * El flujo de negocio no se completó correctamente debido a una condición esperada o controlada.
-     */
-    FAILURE,
-
-    /**
-     * Se produjo una excepción lanzada por la librería durante la ejecución del flujo.
-     */
-    EXCEPTION,
-
-    /**
-     * Ocurrió un error no contemplado o inesperado dentro de la librería.
-     */
-    ERROR
+    SOURCE_SUCCESS, // implementación anotada, flujo correcto (o eso se espera)
+    SOURCE_FAILURE, // Implementación anotada, flujo fallo (fallo humano o fallo lógico[negocio])
+    INTERNAL_SUCCESS, // Implementación interna, flujo correcto (resolución completa)
+    INTERNAL_ERROR, // Implementación interna, flujo con error (algo esta erroneo(fallo humano) corregible)
+    EXTERNAL_SUCCESS, // Implementación externa, flujo correcto (lógica "custom" funciona tal cual se imagino)
+    EXTERNAL_FAILURE, // Implementación externa, flujo fallo (fallo humano o fallo lógico[negocio]). Solución alternativa y/o final, desición por negocio.
+    EXTERNAL_ERROR // Implementación externa, flujo con error (algo esta erroneo(fallo humano) corregible en implementación custom)
 }

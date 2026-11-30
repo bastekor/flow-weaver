@@ -39,7 +39,7 @@ import mx.bastekor.flowweaver.enums.Mode;
  * <p><b>Ejemplo de uso:</b></p>
  * <pre>{@code
  * @BusinessLog(
- *   operationCode = "CLIENT-CREATE",
+ *   code = "CLIENT-CREATE",
  *   description = "args[1].description",
  *   defaultDescription = "Se creó un nuevo cliente",
  *   value = "response.status",
@@ -63,6 +63,13 @@ import mx.bastekor.flowweaver.enums.Mode;
 public @interface BusinessLog {
 
     /**
+     * Código grupal de flujo funcional (group) proporcionado por negocio.
+     * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
+     * por default (GC#XXXX-XXXX).
+     */
+    String group() default "";
+
+    /**
      * Código del flujo funcional (operationCode) proporcionado por negocio.
      * <p>
      * Puede ser:
@@ -70,9 +77,9 @@ public @interface BusinessLog {
      * - Un texto directo definido aquí.
      * <p>
      * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
-     * basado en clase y método como fallback.
+     * por default (BL#XXXX-XXXX).
      */
-    String operationCode() default "";
+    String code() default "";
 
     /**
      * Descripción del flujo funcional.

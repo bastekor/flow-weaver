@@ -3,9 +3,10 @@ package mx.bastekor.flowweaver.aspect;
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.annotation.AuditTrail;
 import mx.bastekor.flowweaver.annotation.DataParam;
+import mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties;
 import mx.bastekor.flowweaver.context.FlowWeaverContext;
 import mx.bastekor.flowweaver.enums.Mode;
-import mx.bastekor.flowweaver.service.IBusinessLogAspectService;
+import mx.bastekor.flowweaver.service.IFlowWeaverAspectService;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,19 +46,22 @@ class FlowWeaverAspectAuditTrailTest {
     private MethodSignature methodSignature;
 
     @Mock
-    private IBusinessLogAspectService businessLogAspectService;
+    private IFlowWeaverAspectService businessLogAspectService;
+
+    @Mock
+    private FlowWeaverBehaviorProperties behaviorProperties;
 
     @InjectMocks
     private FlowWeaverAspect aspect;
 
     @BeforeEach
     void setUp() {
-//        when(joinPoint.getSignature()).thenReturn(methodSignature);
+        when(behaviorProperties.getMaxDepth()).thenReturn(5);
         // Limpiar el contexto antes de cada prueba para evitar interferencias
         FlowWeaverContext.clearCurrentThreadContainer();
         // Mockear los métodos de audit trail para evitar excepciones
-        Mockito.doNothing().when(businessLogAspectService).processAuditTrailIn(any(), any(), any());
-        Mockito.doNothing().when(businessLogAspectService).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        Mockito.doNothing().when(businessLogAspectService).processAuditTrail(any());
+
     }
 
     @Test
@@ -65,8 +69,8 @@ class FlowWeaverAspectAuditTrailTest {
         // Arrange
         Method method = TestComponent.class.getMethod("doAudit001");
         AuditTrail annotation = this.getAuditTrailAnnotation(method);
-        assertEquals(EMPTY, annotation.flowCode());
-        assertEquals(EMPTY, annotation.operationCode());
+        assertEquals(EMPTY, annotation.parentCode());
+        assertEquals(EMPTY, annotation.code());
         assertEquals(EMPTY, annotation.description());
         assertEquals(EMPTY, annotation.defaultDescription());
         assertEquals(EMPTY, annotation.value());
@@ -78,26 +82,21 @@ class FlowWeaverAspectAuditTrailTest {
         assertEquals(0, annotation.dataOut().length);
         assertEquals(0, annotation.dataInOut().length);
 
-//        when(methodSignature.getMethod()).thenReturn(method);
-//        when(joinPoint.getArgs()).thenReturn(new Object[]{});
         when(joinPoint.proceed()).thenReturn("Audit OK");
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
         assertEquals(String.class, result.getClass());
         assertEquals("Audit OK", result);
-        // AuditTrail doesn't call processBusinessLog directly - only BusinessLog does
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
-    void aroundAuditTrail_withFlowCode() throws Throwable {
+    void aroundAuditTrail_withParentCode() throws Throwable {
         // Arrange
         Method method = TestComponent.class.getMethod("doAudit002", String.class);
         AuditTrail annotation = this.getAuditTrailAnnotation(method);
-        assertEquals("MX-001", annotation.flowCode());
-        assertEquals("AUDIT-001", annotation.operationCode());
+        assertEquals("MX-001", annotation.parentCode());
+        assertEquals("AUDIT-001", annotation.code());
         assertEquals(EMPTY, annotation.description());
         assertEquals(EMPTY, annotation.defaultDescription());
         assertEquals(EMPTY, annotation.value());
@@ -113,10 +112,7 @@ class FlowWeaverAspectAuditTrailTest {
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertEquals(String.class, result.getClass());
         assertEquals("Audit OK", result);
-        // AuditTrail doesn't call processBusinessLog directly - only BusinessLog does
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -132,7 +128,7 @@ class FlowWeaverAspectAuditTrailTest {
         assertNotNull(result);
         assertEquals(String.class, result.getClass());
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -146,7 +142,7 @@ class FlowWeaverAspectAuditTrailTest {
         when(joinPoint.proceed()).thenReturn("OK");
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -159,7 +155,7 @@ class FlowWeaverAspectAuditTrailTest {
 
         when(joinPoint.proceed()).thenThrow(new RuntimeException("Audit Error"));
         assertThrows(RuntimeException.class, () -> aspect.aroundAuditTrail(joinPoint, annotation));
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -172,9 +168,7 @@ class FlowWeaverAspectAuditTrailTest {
         when(joinPoint.proceed()).thenReturn("OK");
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -193,9 +187,7 @@ class FlowWeaverAspectAuditTrailTest {
         when(joinPoint.proceed()).thenReturn("OK");
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -208,9 +200,7 @@ class FlowWeaverAspectAuditTrailTest {
         when(joinPoint.proceed()).thenReturn("OK");
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -223,9 +213,7 @@ class FlowWeaverAspectAuditTrailTest {
         when(joinPoint.proceed()).thenReturn("OK");
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -235,10 +223,7 @@ class FlowWeaverAspectAuditTrailTest {
         AuditTrail annotation = this.getAuditTrailAnnotation(method);
         when(joinPoint.proceed()).thenThrow(new RuntimeException("Audit Error"));
         assertThrows(RuntimeException.class, () -> aspect.aroundAuditTrail(joinPoint, annotation));
-        // AuditTrail doesn't call processBusinessLog directly - only BusinessLog does
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -268,11 +253,8 @@ class FlowWeaverAspectAuditTrailTest {
 
         // Assert
         assertTrue(finished, "All tasks should complete without timeout");
-        // AuditTrail doesn't call processBusinessLog directly - only BusinessLog does
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
         // Note: Since processAuditTrailIn and processAuditTrailOut are @Async, we verify they were called but not necessarily completed synchronously
-        verify(businessLogAspectService, times(numberOfTasks)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(numberOfTasks)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times((numberOfTasks*2))).processAuditTrail(any());
     }
 
     @Test
@@ -286,10 +268,7 @@ class FlowWeaverAspectAuditTrailTest {
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
         assertEquals("OK", result);
-        // AuditTrail doesn't call processBusinessLog directly - only BusinessLog does
-        verify(businessLogAspectService, times(0)).processBusinessLog(any(), any(), any(), any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -302,8 +281,7 @@ class FlowWeaverAspectAuditTrailTest {
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     @Test
@@ -316,8 +294,7 @@ class FlowWeaverAspectAuditTrailTest {
         Object result = aspect.aroundAuditTrail(joinPoint, annotation);
         assertNotNull(result);
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(1)).processAuditTrailIn(any(), any(), any());
-        verify(businessLogAspectService, times(1)).processAuditTrailOut(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(2)).processAuditTrail(any());
     }
 
     private AuditTrail getAuditTrailAnnotation(Method method) {
@@ -334,7 +311,7 @@ class FlowWeaverAspectAuditTrailTest {
             return "Audit OK";
         }
 
-        @AuditTrail(flowCode = "MX-001", operationCode = "AUDIT-001", mode = DYNAMIC)
+        @AuditTrail(parentCode = "MX-001", code = "AUDIT-001", mode = DYNAMIC)
         public void doAudit002(String param) {
         }
 
@@ -384,17 +361,17 @@ class FlowWeaverAspectAuditTrailTest {
 
         // Combinaciones adicionales para cubrir todos los parámetros posibles
 
-        @AuditTrail(flowCode = "FC-001", operationCode = "OP-001", description = "Test operation", defaultDescription = "Default operation")
+        @AuditTrail(parentCode = "FC-001", code = "OP-001", description = "Test operation", defaultDescription = "Default operation")
         public String doAuditWithFlowCodeAndOperationCodeAndDescription() {
             return "OK";
         }
 
-        @AuditTrail(flowCode = "FC-002", operationCode = "OP-002", value = "result", defaultValue = "Default result")
+        @AuditTrail(parentCode = "FC-002", code = "OP-002", value = "result", defaultValue = "Default result")
         public String doAuditWithFlowCodeAndOperationCodeAndValue() {
             return "OK";
         }
 
-        @AuditTrail(flowCode = "FC-003", operationCode = "OP-003", exception = "ex.message", defaultException = "Default exception")
+        @AuditTrail(parentCode = "FC-003", code = "OP-003", exception = "ex.message", defaultException = "Default exception")
         public String doAuditWithFlowCodeAndOperationCodeAndException() {
             return "OK";
         }
@@ -414,13 +391,13 @@ class FlowWeaverAspectAuditTrailTest {
             return "OK";
         }
 
-        @AuditTrail(flowCode = "FC-004", operationCode = "OP-004", description = "Test", value = "result", exception = "ex.message",
+        @AuditTrail(parentCode = "FC-004", code = "OP-004", description = "Test", value = "result", exception = "ex.message",
                 defaultDescription = "Default desc", defaultValue = "Default val", defaultException = "Default ex")
         public String doAuditWithAllParameters() {
             return "OK";
         }
 
-        @AuditTrail(mode = Mode.DYNAMIC, flowCode = "FC-005", operationCode = "OP-005")
+        @AuditTrail(mode = Mode.DYNAMIC, parentCode = "FC-005", code = "OP-005")
         public String doAuditWithDynamicMode() {
             return "OK";
         }
@@ -478,12 +455,12 @@ class FlowWeaverAspectAuditTrailTest {
             return "OK";
         }
 
-        @AuditTrail(flowCode = "FC-006", operationCode = "OP-006", description = "Test with null args")
+        @AuditTrail(parentCode = "FC-006", code = "OP-006", description = "Test with null args")
         public String doAuditWithNullArgs(String param1, String param2) {
             return "OK";
         }
 
-        @AuditTrail(flowCode = "FC-007", operationCode = "OP-007", description = "Test with empty args")
+        @AuditTrail(parentCode = "FC-007", code = "OP-007", description = "Test with empty args")
         public String doAuditWithEmptyArgs(String param1, String param2) {
             return "OK";
         }

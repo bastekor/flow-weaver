@@ -1,12 +1,16 @@
 package mx.bastekor.flowweaver.aspect;
 
 import jakarta.annotation.Nullable;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.annotation.BusinessLog;
 import mx.bastekor.flowweaver.annotation.DataParam;
+import mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties;
 import mx.bastekor.flowweaver.context.FlowWeaverContext;
-import mx.bastekor.flowweaver.model.BusinessLogEvent;
-import mx.bastekor.flowweaver.service.IBusinessLogAspectService;
+import mx.bastekor.flowweaver.enums.Mode;
+import mx.bastekor.flowweaver.service.IFlowWeaverAspectService;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,14 +21,17 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.lang.NonNull;
+import org.springframework.scheduling.annotation.Async;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-
-import mx.bastekor.flowweaver.enums.Mode;
 
 import static mx.bastekor.flowweaver.enums.Mode.DYNAMIC;
 import static mx.bastekor.flowweaver.enums.Mode.MERGED;
@@ -36,7 +43,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,23 +58,32 @@ class FlowWeaverAspectBusinessLogTest {
     private MethodSignature methodSignature;
 
     @Mock
-    private IBusinessLogAspectService businessLogAspectService;
+    private IFlowWeaverAspectService businessLogAspectService;
+
+    @Mock
+    private FlowWeaverBehaviorProperties behaviorProperties;
 
     @InjectMocks
     private FlowWeaverAspect aspect;
 
     @BeforeEach
     void setUp() {
+
+        when(behaviorProperties.getMaxDepth()).thenReturn(5);
         // Limpiar el contexto antes de cada prueba para evitar interferencias
         FlowWeaverContext.clearCurrentThreadContainer();
+        when(joinPoint.getSignature()).thenReturn(methodSignature);
     }
 
     @Test
     void aroundBusinessLog_doSomething001() throws Throwable {
-        // Arrange
+
+        // método doSomething001 anotado con @BusinessLog sin parámetros
         Method method = TestComponent.class.getMethod("doSomething001");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
-        assertEquals(EMPTY, annotation.operationCode());
+        assertEquals(EMPTY, annotation.code());
         assertEquals(EMPTY, annotation.description());
         assertEquals(EMPTY, annotation.defaultDescription());
         assertEquals(EMPTY, annotation.value());
@@ -78,20 +93,19 @@ class FlowWeaverAspectBusinessLogTest {
         assertEquals(STATIC, annotation.mode());
         assertEquals(0, annotation.dataOut().length);
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
         assertEquals(String.class, result.getClass());
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void aroundBusinessLog_doSomething002() throws Throwable {
-        Method method = TestComponent.class.getMethod("doSomething002", int.class, String.class, List.class);
+        Method method = TestComponent.class.getMethod("doSomething002", int.class, String.class, List.class, Map.class);
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
-        assertEquals(EMPTY, annotation.operationCode());
+        assertEquals(EMPTY, annotation.code());
         assertEquals(EMPTY, annotation.description());
         assertEquals(EMPTY, annotation.defaultDescription());
         assertEquals(EMPTY, annotation.value());
@@ -101,21 +115,22 @@ class FlowWeaverAspectBusinessLogTest {
         assertEquals(MERGED, annotation.mode());
         assertEquals(0, annotation.dataOut().length);
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{1, "Test", new ArrayList<>(), new HashMap<>()});
+
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
         assertEquals(String.class, result.getClass());
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
-    void aroundBusinessLog_withOperationCode() throws Throwable {
-        // Arrange
+    void aroundBusinessLog_withCode() throws Throwable {
         Method method = TestComponent.class.getMethod("doSomething003");
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
-        assertEquals("MX-001", annotation.operationCode());
+        assertEquals("MX-001", annotation.code());
         assertEquals(EMPTY, annotation.description());
         assertEquals(EMPTY, annotation.defaultDescription());
         assertEquals(EMPTY, annotation.value());
@@ -125,42 +140,43 @@ class FlowWeaverAspectBusinessLogTest {
         assertEquals(DYNAMIC, annotation.mode());
         assertEquals(0, annotation.dataOut().length);
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertEquals(String.class, result.getClass());
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void aroundBusinessLog_withDescription() throws Throwable {
-        // Arrange
         Method method = TestComponent.class.getMethod("doSomethingWithDescription");
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
         assertEquals("Test Description", annotation.description());
         assertEquals("Default Description", annotation.defaultDescription());
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void aroundBusinessLog_withValue() throws Throwable {
-        // Arrange
         Method method = TestComponent.class.getMethod("doSomethingWithValue");
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
         assertEquals("response", annotation.value());
         assertEquals("Default Value", annotation.defaultValue());
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
@@ -171,30 +187,30 @@ class FlowWeaverAspectBusinessLogTest {
         assertEquals("exception.message", annotation.exception());
         assertEquals("Default Exception", annotation.defaultException());
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void aroundBusinessLog_withModeMerged() throws Throwable {
-        // Arrange
         Method method = TestComponent.class.getMethod("doSomethingWithMergedMode");
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
         assertEquals(MERGED, annotation.mode());
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void aroundBusinessLog_withDataOut() throws Throwable {
-        // Arrange
         Method method = TestComponent.class.getMethod("doSomethingWithDataOut");
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
         assertEquals(2, annotation.dataOut().length);
@@ -205,35 +221,37 @@ class FlowWeaverAspectBusinessLogTest {
         assertEquals("value2", annotation.dataOut()[1].value());
         assertEquals("default2", annotation.dataOut()[1].defaultValue());
 
-        
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void aroundBusinessLog_error() throws Throwable {
-        // Arrange
         Method method = TestComponent.class.getMethod("doSomething004", int.class, String.class, List.class);
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
-        
+
         when(joinPoint.proceed()).thenThrow(new RuntimeException("Test Bitacora Error"));
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{1, "Test", new ArrayList<>(), new HashMap<>()});
         assertThrows(RuntimeException.class, () -> aspect.aroundBusinessLog(joinPoint, annotation));
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void testConcurrency_businessLog() throws Throwable {
-        // Arrange
         Method method = TestComponent.class.getMethod("doSomething004", int.class, String.class, List.class);
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
         when(joinPoint.proceed()).thenReturn(null);
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{1, "Test", new ArrayList<>(), new HashMap<>()});
 
         ExecutorService executor = Executors.newFixedThreadPool(10);
         int numberOfTasks = 20;
 
-        // Act
         for (int i = 0; i < numberOfTasks; i++) {
             executor.submit(() -> {
                 try {
@@ -251,23 +269,23 @@ class FlowWeaverAspectBusinessLogTest {
         // Assert
         assertTrue(finished, "All tasks should complete without timeout");
         // Note: Since processBusinessLog is @Async, we verify it was called but not necessarily completed synchronously
-        verify(businessLogAspectService, times(numberOfTasks)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(numberOfTasks)).processBusinessLog(any());
     }
 
     @Test
     void testProcessBusinessLogFailure_businessLog() throws Throwable {
-        // Arrange
         Method method = TestComponent.class.getMethod("doSomething001");
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[0]);
 
         // Mock processBusinessLog to always throw
-        Mockito.doThrow(new RuntimeException("Process failed"))
-                .when(businessLogAspectService).processBusinessLog(any(), any(), any(), any(), any(), any());
+        Mockito.doThrow(new RuntimeException("Process failed")).when(businessLogAspectService).processBusinessLog(any());
 
         // Act & Assert
         assertThrows(RuntimeException.class, () -> aspect.aroundBusinessLog(joinPoint, annotation));
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
@@ -289,15 +307,36 @@ class FlowWeaverAspectBusinessLogTest {
         assertEquals("0", annotation.dataOut()[1].defaultValue());
 
         when(joinPoint.proceed()).thenReturn(true);
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{"1234567890", 100.0, "MXN", "MX"});
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
         assertTrue((boolean) result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
-    void aroundBusinessLog_withNullArgs() throws Throwable {
-        Method method = TestComponent.class.getMethod("doSomething002", int.class, String.class, List.class);
+    void aroundBusinessLog_withArgs() throws Throwable {
+        Method method = TestComponent.class.getMethod("doSomething002", int.class, String.class, List.class, Map.class);
+        when(methodSignature.getMethod()).thenReturn(method);
+        List<Person> persons = new ArrayList<>();
+
+        Money mPerson1 = new Money("USD", new BigDecimal(100));
+        Person person1 = new Person("Test A", "test.a@email.com", mPerson1);
+
+        Money mPerson2 = new Money("MXN", new BigDecimal(10000));
+        Person person2 = new Person("Test B", "test.b@email.com", mPerson2);
+
+        persons.add(person1);
+        persons.add(person2);
+
+        Map<String, Object> objectHashMap = new HashMap<>();
+        objectHashMap.put("texto", "String");
+        objectHashMap.put("entero", 1);
+        objectHashMap.put("objeto", mPerson1);
+        objectHashMap.put("persons", persons);
+
+        when(joinPoint.getArgs()).thenReturn(new Object[]{1, "Test", persons, objectHashMap});
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
 
         when(joinPoint.proceed()).thenReturn("OK");
@@ -305,20 +344,22 @@ class FlowWeaverAspectBusinessLogTest {
         assertNotNull(result);
         assertEquals(String.class, result.getClass());
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     @Test
     void aroundBusinessLog_withEmptyArgs() throws Throwable {
-        Method method = TestComponent.class.getMethod("doSomething002", int.class, String.class, List.class);
+        Method method = TestComponent.class.getMethod("doSomething002", int.class, String.class, List.class, Map.class);
         BusinessLog annotation = this.getBusinessLogAnnotation(method);
 
         when(joinPoint.proceed()).thenReturn("OK");
+        when(methodSignature.getMethod()).thenReturn(method);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{0, EMPTY, new ArrayList<>(), new HashMap<>()});
         Object result = aspect.aroundBusinessLog(joinPoint, annotation);
         assertNotNull(result);
         assertEquals(String.class, result.getClass());
         assertEquals("OK", result);
-        verify(businessLogAspectService, times(1)).processBusinessLog(any(), any(), any(), any(), any(), any());
+        verify(businessLogAspectService, times(1)).processBusinessLog(any());
     }
 
     private BusinessLog getBusinessLogAnnotation(Method method) {
@@ -335,16 +376,17 @@ class FlowWeaverAspectBusinessLogTest {
             return "OK";
         }
 
+        @Async
         @BusinessLog(mode = MERGED)
-        public void doSomething002(int enteroInt, String cadenaString, @Nullable @NonNull List<?> listaDesconocida) {
+        public void doSomething002(int enteroInt, String cadenaString, @NonNull @Nullable List<?> listaDesconocida, @NonNull Map<String, Object> mapaDeCosas) {
         }
 
-        @BusinessLog(operationCode = "MX-001", mode = DYNAMIC)
+        @BusinessLog(code = "MX-001", mode = DYNAMIC)
         public String doSomething003() {
             return "OK";
         }
 
-        @BusinessLog(operationCode = "ES-002", defaultDescription = "Español 2, latino")
+        @BusinessLog(code = "ES-002", defaultDescription = "Español 2, latino")
         public void doSomething004(int i, String str, List<?> list) {
         }
 
@@ -364,8 +406,8 @@ class FlowWeaverAspectBusinessLogTest {
         }
 
         @BusinessLog(dataOut = {
-            @DataParam(key = "key1", value = "value1", defaultValue = "default1"),
-            @DataParam(key = "key2", value = "value2", defaultValue = "default2")
+                @DataParam(key = "key1", value = "value1", defaultValue = "default1"),
+                @DataParam(key = "key2", value = "value2", defaultValue = "default2")
         })
         public String doSomethingWithDataOut() {
             return "OK";
@@ -380,7 +422,7 @@ class FlowWeaverAspectBusinessLogTest {
     static class PaymentComponent {
 
         @BusinessLog(
-                operationCode = "MX-002",
+                code = "MX-002",
                 description = "description",
                 defaultDescription = "Pago con tarjeta de debito",
                 value = "amount",
@@ -395,5 +437,22 @@ class FlowWeaverAspectBusinessLogTest {
         public boolean paymentByDebitCard(String description, double amount, String accountNumber, String cardNumber) {
             return true;
         }
+    }
+
+    @Getter
+    @ToString
+    @AllArgsConstructor
+    static class Person {
+        private String name;
+        private String email;
+        private Money amount;
+    }
+
+    @Getter
+    @ToString
+    @AllArgsConstructor
+    static class Money {
+        private String currency;
+        private BigDecimal amount;
     }
 }
