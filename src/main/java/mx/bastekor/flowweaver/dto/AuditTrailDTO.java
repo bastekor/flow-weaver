@@ -10,5 +10,5 @@ import lombok.ToString;
 @NoArgsConstructor
 @ToString(callSuper = true)
 public class AuditTrailDTO extends BusinessLogDTO {
-    private String flowCode;
+    private String businessLogCode;
 }

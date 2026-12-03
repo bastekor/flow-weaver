@@ -33,6 +33,12 @@ public class BusinessLogContainer {
     private String exitSignature;
     @Setter
     @Getter
+    private String originThreadName;
+    @Setter
+    @Getter
+    private String interceptedThreadName;
+    @Setter
+    @Getter
     private StatusEnum status;
     @Setter
     @Getter

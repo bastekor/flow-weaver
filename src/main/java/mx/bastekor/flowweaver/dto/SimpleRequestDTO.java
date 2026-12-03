@@ -14,7 +14,7 @@ import mx.bastekor.flowweaver.enums.Phase;
 @NoArgsConstructor
 @ToString(callSuper = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"request_id", "group", "code", "description", "status", "result", "mode", "data"})
+@JsonPropertyOrder({"request_id", "group", "code", "description", "status", "result", "mode", "phase", "data"})
 public class SimpleRequestDTO extends AppInfoDTO {
     @JsonProperty("request_id")
     private String id;

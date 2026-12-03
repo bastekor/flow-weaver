@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class CacheStore {
 
     @AuditTrail(
-            parentCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
+            businessLogCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
             code = IdempotencyConstants.STORE_CACHE,
             value = "response.hit",
             defaultValue = "false"

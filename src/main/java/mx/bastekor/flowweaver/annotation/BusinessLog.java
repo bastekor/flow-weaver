@@ -12,23 +12,28 @@ import mx.bastekor.flowweaver.enums.Mode;
  * Anotación para registrar información de trazabilidad funcional (bitácora de negocio) durante la ejecución de un método.
  *
  * <p>
- * Permite declarar metadatos de forma estática o dinámica sobre la operación actual, incluyendo código de operación,
+ * Permite declarar metadatos de forma estática o dinámica sobre la operación actual, incluyendo grupo y código ({@code code}),
  * descripción, resultado del método y datos de salida personalizados.
  * Esta anotación está diseñada para ser utilizada junto con mecanismos de interceptación como AOP.
  * </p>
  *
  * <p>
- * Las propiedades principales pueden contener expresiones dinámicas. Si una expresión no se resuelve correctamente en
- * tiempo de ejecución, se utilizará el valor de respaldo correspondiente <b>(defaultDescription, defaultValue, etc.)</b>.
+ * Las propiedades {@code description}, {@code value}, {@code exception} y los
+ * {@link DataParam#value()} pueden contener expresiones dinámicas. Si una expresión
+ * no se resuelve correctamente en tiempo de ejecución, se utilizará el valor de
+ * respaldo correspondiente <b>(defaultDescription, defaultValue, etc.)</b>.
  * </p>
  *
  * <p><b>Convenciones de evaluación:</b></p>
  * <ul>
- *   <li>Una propiedad se considera una <b>expresión</b> si contiene un valor no vacío.</li>
+ *   <li>Aplican solo a las propiedades evaluables: {@code description}, {@code value},
+ *   {@code exception} y {@link DataParam#value()}.</li>
+ *   <li>Una propiedad evaluable se considera una <b>expresión</b> si contiene un valor no vacío.</li>
  *   <li>Se intentará evaluar dicha expresión contra el contexto del método (por ejemplo: <code>args</code>,
  *   <code>response</code>, <code>exception</code>).</li>
  *   <li>Si la evaluación falla, se usará el valor por defecto definido en la propiedad <code>defaultX</code>.</li>
  *   <li>Si ambas están vacías, la propiedad será ignorada (a menos que se asigne valor por objeto de forma manual).</li>
+ *   <li>{@code group} y {@code code} son literales y no participan en la evaluación.</li>
  * </ul>
  *
  * <p>
@@ -64,20 +69,19 @@ public @interface BusinessLog {
 
     /**
      * Código grupal de flujo funcional (group) proporcionado por negocio.
-     * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
-     * por default (GC#XXXX-XXXX).
+     * Es un valor literal, no una expresión. Si no se especifica, el sistema
+     * puede inferir un identificador por default (GC#XXXX-XXXX).
      */
     String group() default "";
 
     /**
-     * Código del flujo funcional (operationCode) proporcionado por negocio.
+     * Código literal del flujo funcional ({@code code}) proporcionado por negocio.
      * <p>
-     * Puede ser:
-     * - Una expresión que se evalúa desde la configuración externa (ligada al Custom Dev Code).
-     * - Un texto directo definido aquí.
+     * Se usa como clave para ubicar la configuración externa en
+     * {@code flow-weaver.business-logs}; no se evalúa como expresión.
      * <p>
-     * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
-     * por default (BL#XXXX-XXXX).
+     * Si no se especifica, el sistema puede inferir un identificador por default
+     * (BL#XXXX-XXXX).
      */
     String code() default "";
 

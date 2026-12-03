@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 public class KeyComputer {
 
     @AuditTrail(
-            parentCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
+            businessLogCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
             code = IdempotencyConstants.COMPUTE_KEY,
             description = "args[0].keyPrefix",
             defaultDescription = "Sin prefijo",

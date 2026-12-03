@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static mx.bastekor.flowweaver.functional.events.order_events.constant.OrderEventConstants.PUBLISH_ORDER_EVENT;
 import static mx.bastekor.flowweaver.functional.events.order_events.constant.OrderEventConstants.STORE_ORDER_EVENT;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.business-logs.PUBLISH-ORDER-EVENT.data-in-out[4].value=event.customerId",
         "flow-weaver.business-logs.PUBLISH-ORDER-EVENT.data-in-out[4].default-value=ORIGEN-DESCONOCIDO",
         "flow-weaver.audit-trails.STORE-ORDER-EVENT.group=EVENT-CONFIG",
-        "flow-weaver.audit-trails.STORE-ORDER-EVENT.flow-code=PUBLISH-ORDER-EVENT",
+        "flow-weaver.audit-trails.STORE-ORDER-EVENT.business-log-code=PUBLISH-ORDER-EVENT",
         "flow-weaver.audit-trails.STORE-ORDER-EVENT.code=STORE-ORDER-EVENT",
         "flow-weaver.audit-trails.STORE-ORDER-EVENT.mode=DYNAMIC",
         "flow-weaver.audit-trails.STORE-ORDER-EVENT.description=args[0].orderId",
@@ -97,7 +98,7 @@ class OrderEventPublisherTraceTest extends AbstractTraceTest {
         assertFalse(root.getResolutions().get("data_in_out_orderId").isFallback());
         assertEquals("NO-RESUELTO", byCode(PUBLISH_ORDER_EVENT).getFields().get("data_in_out_missing"));
         assertEquals(StatusEnum.INTERNAL_SUCCESS,
-                byCode(PUBLISH_ORDER_EVENT).getFields().get("process-status"));
+                byCode(PUBLISH_ORDER_EVENT).getFields().get(PROCESS_STATUS));
 
         List<FlowWeaverResponse> stored = byCodeAll(STORE_ORDER_EVENT);
         assertEquals(2, stored.size());
@@ -126,7 +127,7 @@ class OrderEventPublisherTraceTest extends AbstractTraceTest {
                 .findFirst().orElseThrow();
         assertEquals("ID_ERR#", error.getRequestDTO().getId());
         assertEquals("GC_ERR#", error.getRequestDTO().getGroup());
-        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get(PROCESS_STATUS));
     }
 
     @Test

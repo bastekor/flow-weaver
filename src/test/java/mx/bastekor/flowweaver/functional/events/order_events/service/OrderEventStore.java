@@ -22,7 +22,7 @@ public class OrderEventStore {
     }
 
     @AuditTrail(
-            parentCode = OrderEventConstants.PUBLISH_ORDER_EVENT,
+            businessLogCode = OrderEventConstants.PUBLISH_ORDER_EVENT,
             code = OrderEventConstants.STORE_ORDER_EVENT,
             mode = Mode.DYNAMIC,
             defaultValue = "SIN-EVENTO"

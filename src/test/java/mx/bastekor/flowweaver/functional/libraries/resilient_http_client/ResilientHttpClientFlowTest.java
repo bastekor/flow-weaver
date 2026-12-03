@@ -88,7 +88,7 @@ class ResilientHttpClientFlowTest {
 
         audits.forEach(audit -> {
             assertEquals(root.getCorrelationId(), audit.getCorrelationId());
-            assertEquals(HTTP_CALL, audit.getParentCode());
+            assertEquals(HTTP_CALL, audit.getBusinessLogCode());
             assertEquals(GROUP, audit.getGroup());
             assertEquals(StatusEnum.SOURCE_SUCCESS, audit.getStatus());
         });

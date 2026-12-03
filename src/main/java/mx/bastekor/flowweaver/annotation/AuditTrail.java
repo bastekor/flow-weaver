@@ -14,7 +14,7 @@ import java.lang.annotation.Target;
  *
  * <p>
  * Permite declarar metadatos estáticos o dinámicos relacionados con el flujo funcional,
- * tales como código de operación, descripción, resultado del método, excepciones
+ * tales como grupo, código, descripción, resultado del método, excepciones
  * y datos personalizados de entrada/salida.
  * </p>
  *
@@ -25,11 +25,13 @@ import java.lang.annotation.Target;
  *
  * <p><b>Expresiones y valores por defecto:</b></p>
  * <ul>
- *   <li>Las propiedades como {@code value}, {@code exception}, {@code description}, etc,
- *   pueden contener expresiones que se evaluarán contra el contexto del método.</li>
+ *   <li>Las propiedades {@code description}, {@code value}, {@code exception} y
+ *   {@link DataParam#value()} pueden contener expresiones que se evaluarán contra el contexto del método.</li>
  *   <li>Si no se pueden resolver en tiempo de ejecución, se utilizarán los valores de respaldo:
  *   {@code defaultValue}, {@code defaultException}, {@code defaultDescription}, etc.</li>
  *   <li>Si ambos están vacíos, el campo será omitido del registro.</li>
+ *   <li>Los identificadores {@code group}, {@code code} y {@code businessLogCode} son literales;
+ *   no se evalúan como expresiones.</li>
  * </ul>
  *
  * <p><b>Modos de operación:</b> definidos mediante {@link Mode}</p>
@@ -41,24 +43,20 @@ import java.lang.annotation.Target;
  *
  * <p><b>Relación con {@code @BusinessLog}:</b></p>
  * Puede vincularse a una anotación {@code @BusinessLog} mediante el atributo
- * {@code parentCode}, facilitando el rastreo unificado de un flujo completo.
+ * {@code businessLogCode}, facilitando el rastreo unificado de un flujo completo.
  *
- * <p><b>Asignación automática de operación padre:</b></p>
- * Si no se asigna el valor de {@code parentCode}, se generará uno por defecto usando la convención:
- * <pre>
- *   {application-name}_class_{className}#methodName
- * </pre>
- * Por ejemplo, si la aplicación se llama {@code payments-service} y el método anotado es
- * {@code miMetodo()} dentro de {@code AService}, entonces se generará:
- * <pre>
- *   payments-service_class_AService#miMetodo
- * </pre>
- * Esto garantiza que todos los eventos tengan al menos un identificador de flujo funcional padre,
- * incluso si no se definió explícitamente un {@code @BusinessLog}.
+ * <p><b>Asignación automática de {@code @BusinessLog}:</b></p>
+ * Si no se asigna {@code businessLogCode}, {@code FlowWeaverContext} crea un
+ * {@code BusinessLogContainer} automático con código {@code BL#XXXX-XXXX}.
+ * Ese contenedor se reutiliza dentro de la misma ejecución mientras siga en el
+ * {@code ThreadContainer}, y se limpia al finalizar el {@code @AuditTrail} huérfano.
+ * Esto garantiza que todos los eventos tengan al menos un identificador de
+ * {@code @BusinessLog}, incluso si no se definió explícitamente uno.
  * <p><b>Ejemplo de uso:</b></p>
  * <pre>{@code
  * @AuditTrail(
- *   parentCode = "CLIENT-CREATE",
+ *   group = "PAYMENTS",
+ *   businessLogCode = "CLIENT-CREATE",
  *   code = "client.trx.payId",
  *   description = "client.trx.payDesc",
  *   defaultDescription = "Se audita la creación del cliente",
@@ -82,26 +80,25 @@ public @interface AuditTrail {
 
     /**
      * Código grupal de flujo funcional (group) proporcionado por negocio.
-     * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
-     * por default (GC#XXXX-XXXX).
+     * Es un valor literal, no una expresión. Si no se especifica, el sistema
+     * puede inferir un identificador por default (GC#XXXX-XXXX).
      */
     String group() default "";
 
     /**
-     * Código de operación relacionado del contexto {@code @BusinessLog}, si aplica.
-     * Permite establecer trazabilidad cruzada entre ambos mecanismos.
+     * Código literal del {@code @BusinessLog} al que pertenece este audit trail.
+     * Permite establecer trazabilidad cruzada entre ambos mecanismos; no se evalúa como expresión.
      */
-    String parentCode() default "";
+    String businessLogCode() default "";
 
     /**
-     * Código del flujo funcional (code) proporcionado por negocio.
+     * Código literal del flujo funcional ({@code code}) proporcionado por negocio.
      * <p>
-     * Puede ser:
-     * - Una expresión que se evalúa desde la configuración externa (ligada al Custom Dev Code).
-     * - Un texto directo definido aquí.
+     * Se usa como clave para ubicar la configuración externa en
+     * {@code flow-weaver.audit-trails}; no se evalúa como expresión.
      * <p>
-     * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
-     * por default (AT#XXXX-XXXX).
+     * Si no se especifica, el sistema puede inferir un identificador por default
+     * (AT#XXXX-XXXX).
      */
     String code() default "";
 

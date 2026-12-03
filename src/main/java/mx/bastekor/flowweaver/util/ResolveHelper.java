@@ -130,7 +130,7 @@ public final class ResolveHelper {
         final String normalized = normalizeInput(expression);
         return of(normalized)
                 .filter(input -> input.startsWith("response") || input.startsWith("exception"))
-                .map(input -> resolveDetailed(jsonRes, null, normalized, expressionDefault, expressionDefault, resolutions))
+                .map(input -> resolveDetailed(jsonRes, null, normalized, expressionDefault, key, resolutions))
                 .orElseGet(() -> resolveDetailed(jsonReq, "_fields", normalized, expressionDefault, key, resolutions));
     }
 

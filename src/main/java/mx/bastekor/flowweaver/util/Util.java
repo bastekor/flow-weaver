@@ -63,7 +63,7 @@ public final class Util {
         final String enDash = "-".repeat(50);
 
         /*
-         - Flow Weaver Result(key[uuid|groupCode|code])...
+         - Flow Weaver Result(key[uuid|group|code])...
         ##################################################
         << - DUAL_LINE - >>
         keyA|keyB|keyC
@@ -72,7 +72,7 @@ public final class Util {
         << - SINGLE_LINE - >> Ej.[entry-separator="|", pair-separator="="]
         keyA=valueA|keyB=valueB|keyC=valueC
         --------------------------------------------------
-         - Flow Weaver Errors(uuid|groupCode|code)...
+         - Flow Weaver Errors(uuid|group|code)...
             * key=keyA, message=messageB
                 - suggestion=suggestion1
                 - suggestion=suggestionN

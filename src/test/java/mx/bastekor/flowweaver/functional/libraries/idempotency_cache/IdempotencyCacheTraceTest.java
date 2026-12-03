@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static mx.bastekor.flowweaver.functional.libraries.idempotency_cache.constant.IdempotencyConstants.IDEMPOTENT_OPERATION;
 import static mx.bastekor.flowweaver.functional.libraries.idempotency_cache.constant.IdempotencyConstants.LOOKUP_CACHE;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.business-logs.IDEMPOTENT-OPERATION.data-in-out[4].value=request.keyPrefix",
         "flow-weaver.business-logs.IDEMPOTENT-OPERATION.data-in-out[4].default-value=ORIGEN-DESCONOCIDO",
         "flow-weaver.audit-trails.LOOKUP-CACHE.group=CACHE-CONFIG",
-        "flow-weaver.audit-trails.LOOKUP-CACHE.flow-code=IDEMPOTENT-OPERATION",
+        "flow-weaver.audit-trails.LOOKUP-CACHE.business-log-code=IDEMPOTENT-OPERATION",
         "flow-weaver.audit-trails.LOOKUP-CACHE.code=LOOKUP-CACHE",
         "flow-weaver.audit-trails.LOOKUP-CACHE.mode=DYNAMIC",
         "flow-weaver.audit-trails.LOOKUP-CACHE.description=args[0]",
@@ -94,7 +95,7 @@ class IdempotencyCacheTraceTest extends AbstractTraceTest {
         assertFalse(root.getResolutions().get("data_in_out_keyPrefix").isFallback());
         assertEquals("NO-RESUELTO", byCode(IDEMPOTENT_OPERATION).getFields().get("data_in_out_missing"));
         assertEquals(StatusEnum.INTERNAL_SUCCESS,
-                byCode(IDEMPOTENT_OPERATION).getFields().get("process-status"));
+                byCode(IDEMPOTENT_OPERATION).getFields().get(PROCESS_STATUS));
 
         List<FlowWeaverResponse> lookups = byCodeAll(LOOKUP_CACHE);
         assertEquals(2, lookups.size());
@@ -119,7 +120,7 @@ class IdempotencyCacheTraceTest extends AbstractTraceTest {
                 .findFirst().orElseThrow();
         assertEquals("ID_ERR#", error.getRequestDTO().getId());
         assertEquals("GC_ERR#", error.getRequestDTO().getGroup());
-        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get(PROCESS_STATUS));
     }
 
     @Test

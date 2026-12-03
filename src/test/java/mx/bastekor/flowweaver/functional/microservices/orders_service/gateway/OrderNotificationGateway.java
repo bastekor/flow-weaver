@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 public class OrderNotificationGateway {
 
     @AuditTrail(
-            parentCode = OrderConstants.CREATE_ORDER,
+            businessLogCode = OrderConstants.CREATE_ORDER,
             code = OrderConstants.SEND_CONFIRMATION,
             defaultValue = "notificado",
             dataInOut = {

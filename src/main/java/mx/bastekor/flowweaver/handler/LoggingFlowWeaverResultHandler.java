@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
+import static mx.bastekor.flowweaver.util.Util.printFormatOfTheResult;
 
 @Slf4j
 @Component
@@ -24,14 +25,9 @@ public class LoggingFlowWeaverResultHandler implements FlowWeaverResultHandler {
     @Override
     public void handle(final FlowWeaverResponse rs) throws FlowWeaverException {
 
-        rs.getFields().put("methodDuration", rs.getMethodSnapshotDTO() == null ? null : rs.getMethodSnapshotDTO().getMethodDuration());
-        rs.getFields().put("mappedDuration", rs.getMappedDuration());
-
         final String key = "%s|%s|%s".formatted(rs.getRequestDTO().getId(), rs.getRequestDTO().getGroup(), rs.getRequestDTO().getCode());
         final String frame = this.getFrame(rs.getFields());
-        final String loggingMessage = Util.printFormatOfTheResult(
-                key, frame, frameProperties.isShowErrors(), rs.getRequestDTO().getResolutions());
-        log.info(loggingMessage);
+        log.info(printFormatOfTheResult(key, frame, frameProperties.isShowErrors(), rs.getRequestDTO().getResolutions()));
     }
 
     /**
@@ -47,7 +43,7 @@ public class LoggingFlowWeaverResultHandler implements FlowWeaverResultHandler {
         try {
             return frameFormatter.format(fields, frameProperties);
         } catch (FlowWeaverException e) {
-            // Retorno a valores por default...
+            // Retorno a valores por default, intento solventado manualmente...
             frameProperties.setOutputMode(DUAL_LINE);
             frameProperties.setEntrySeparator("|");
             frameProperties.setPairSeparator("=");

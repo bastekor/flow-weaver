@@ -42,6 +42,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.INTERCEPTED_THREAD_NAME;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.MAPPED_DURATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.METHOD_DURATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.ORIGIN_THREAD_NAME;
 import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_ERROR;
@@ -288,10 +292,28 @@ class FlowWeaverAspectServiceTest {
     }
 
     @Test
+    void handlerReceivesDerivedFieldsAlreadyResolved() {
+        stubRecoverableHandler();
+        BusinessLogContainer container = businessLogContainer();
+        container.setOriginThreadName("origin-thread");
+        container.setInterceptedThreadName("intercepted-thread");
+
+        flowWeaverAspectService.processBusinessLog(container);
+
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        Map<String, Object> fields = responseCaptor.getValue().getFields();
+        assertTrue(fields.containsKey(METHOD_DURATION));
+        assertTrue(fields.containsKey(MAPPED_DURATION));
+        assertEquals("origin-thread", fields.get(ORIGIN_THREAD_NAME));
+        assertEquals("intercepted-thread", fields.get(INTERCEPTED_THREAD_NAME));
+    }
+
+    @Test
     void processAuditTrail_fillsResponseAndCallsHandler() {
         AuditTrailContainer container = new AuditTrailContainer();
         container.setGroup("GROUP");
-        container.setParentCode("PARENT");
+        container.setBusinessLogCode("PARENT");
         container.setCode("AT");
         container.setCorrelationId("ID");
         container.setEntrySignature("{}");

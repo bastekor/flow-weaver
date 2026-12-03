@@ -19,7 +19,7 @@ public final class AuditTrailMapper {
 
         final AuditTrailDTO auditTrailDTO = new AuditTrailDTO();
         auditTrailDTO.setGroup(auditTrailContainer.getGroup());
-        auditTrailDTO.setFlowCode(auditTrailContainer.getParentCode());
+        auditTrailDTO.setBusinessLogCode(auditTrailContainer.getBusinessLogCode());
         auditTrailDTO.setCode(auditTrailContainer.getCode());
         auditTrailDTO.setDescription(trim(auditTrailContainer.getAuditTrail().description()));
         auditTrailDTO.setDefaultDescription(trim(auditTrailContainer.getAuditTrail().defaultDescription()));

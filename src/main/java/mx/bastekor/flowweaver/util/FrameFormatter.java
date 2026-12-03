@@ -6,6 +6,7 @@ import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +16,6 @@ import java.util.stream.Collectors;
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
 import static org.apache.commons.lang3.StringUtils.EMPTY;
-import static org.springframework.util.CollectionUtils.isEmpty;
 
 @Slf4j
 @Component
@@ -35,7 +35,24 @@ public class FrameFormatter {
 
     private List<Map.Entry<String, Object>> filterExcluded(
             List<Map.Entry<String, Object>> entries, FlowWeaverFrameProperties properties) {
-        if (isEmpty(properties.getExcludedKeys())) {
+
+        record ConfiguredKey(String property, String original) {
+        }
+
+        final Map<String, ConfiguredKey> configured = new HashMap<>();
+        properties.getExcludedKeys()
+                .forEach(key -> configured.putIfAbsent(key, new ConfiguredKey("excluded-keys", key)));
+        properties.getExcludeDataInKeys()
+                .forEach(key -> configured.putIfAbsent("data_in_" + key,
+                        new ConfiguredKey("exclude-data-in-keys", key)));
+        properties.getExcludeDataOutKeys()
+                .forEach(key -> configured.putIfAbsent("data_out_" + key,
+                        new ConfiguredKey("exclude-data-out-keys", key)));
+        properties.getExcludeDataInOutKeys()
+                .forEach(key -> configured.putIfAbsent("data_in_out_" + key,
+                        new ConfiguredKey("exclude-data-in-out-keys", key)));
+
+        if (configured.isEmpty()) {
             return entries;
         }
 
@@ -43,18 +60,22 @@ public class FrameFormatter {
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toSet());
 
-        final Set<String> excludedKeys = new HashSet<>(properties.getExcludedKeys());
-        final Set<String> existing = new HashSet<>(excludedKeys);
-        existing.retainAll(frameKeys);
-        final Set<String> missing = new HashSet<>(excludedKeys);
+        final Set<String> missing = new HashSet<>(configured.keySet());
         missing.removeAll(frameKeys);
 
         final String msgMissing = "flow-weaver.frame.excluded-keys contiene '{}' que no apareció en el frame; verifica el nombre de la clave o si el campo es condicional.";
-        missing.forEach(key -> log.warn(msgMissing, key));
-
+        final String msgScopedMissing = "flow-weaver.frame.{} contiene '{}' (key final '{}') que no apareció en el frame; verifica el nombre de la clave o si el campo es condicional.";
+        missing.forEach(key -> {
+            final ConfiguredKey configuredKey = configured.get(key);
+            if ("excluded-keys".equals(configuredKey.property())) {
+                log.warn(msgMissing, key);
+            } else {
+                log.warn(msgScopedMissing, configuredKey.property(), configuredKey.original(), key);
+            }
+        });
 
         return entries.stream()
-                .filter(e -> !existing.contains(e.getKey()))
+                .filter(e -> !configured.containsKey(e.getKey()))
                 .toList();
     }
 
@@ -62,10 +83,16 @@ public class FrameFormatter {
             List<Map.Entry<String, Object>> entries, FlowWeaverFrameProperties properties) {
         return entries.stream()
                 .filter(e -> {
-                    if (properties.isSkipNulls() && e.getValue() == null) return false;
+                    final Object value = e.getValue();
+
+                    if (properties.isSkipNullsAndBlanks()) {
+                        return value != null && !value.toString().trim().isEmpty();
+                    }
+                    if (properties.isSkipNulls() && value == null) {
+                        return false;
+                    }
                     if (properties.isSkipBlanks()) {
-                        String str = e.getValue() != null ? e.getValue().toString() : EMPTY;
-                        return !str.trim().isEmpty();
+                        return value == null || !value.toString().trim().isEmpty();
                     }
                     return true;
                 })

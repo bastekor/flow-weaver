@@ -210,9 +210,7 @@ public final class CodeGenerator {
      * @return String de 9 caracteres
      */
     public static String generate() {
-        return String.format("%s-%s",
-                randomString(4),
-                randomString(4));
+        return String.format("%s-%s", randomString(4), randomString(4));
     }
 
     private static String randomString(int length) {

@@ -110,6 +110,6 @@ public interface UtilMapper {
     }
 
     @InheritConfiguration(name = "mergeBusinessLogDTOInternal")
-    @Mapping(target = "flowCode", expression = "java(MergeHelper.resolve(priority.getFlowCode(), fallback.getFlowCode()))")
+    @Mapping(target = "businessLogCode", expression = "java(MergeHelper.resolve(priority.getBusinessLogCode(), fallback.getBusinessLogCode()))")
     AuditTrailDTO mergeAuditTrailDTOInternal(AuditTrailDTO priority, AuditTrailDTO fallback);
 }

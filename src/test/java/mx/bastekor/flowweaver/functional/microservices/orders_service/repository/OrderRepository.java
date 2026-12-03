@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class OrderRepository {
 
     @AuditTrail(
-            parentCode = OrderConstants.CREATE_ORDER,
+            businessLogCode = OrderConstants.CREATE_ORDER,
             code = OrderConstants.SAVE_ORDER,
             defaultValue = "guardado"
     )

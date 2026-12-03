@@ -88,6 +88,97 @@ class FrameFormatterTest {
     }
 
     @Test
+    void skipsOnlyNullsWhenSkipNullsEnabled() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setSkipNulls(true);
+        Map<String, Object> fields = fieldsOf("a", "1");
+        fields.put("b", null);
+        fields.put("c", "   ");
+        fields.put("d", "2");
+
+        assertEquals("a|c|d\n1|   |2", formatter.format(fields, properties));
+    }
+
+    @Test
+    void skipsOnlyBlanksWhenSkipBlanksEnabled() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setSkipBlanks(true);
+        Map<String, Object> fields = fieldsOf("a", "1");
+        fields.put("b", null);
+        fields.put("c", "   ");
+        fields.put("d", "2");
+
+        assertEquals("a|b|d\n1||2", formatter.format(fields, properties));
+    }
+
+    @Test
+    void skipNullsAndBlanksTakesPrecedenceOverIndividualFlags() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setSkipNulls(false);
+        properties.setSkipBlanks(false);
+        properties.setSkipNullsAndBlanks(true);
+        Map<String, Object> fields = fieldsOf("a", "1");
+        fields.put("b", null);
+        fields.put("c", "   ");
+        fields.put("d", "2");
+
+        assertEquals("a|d\n1|2", formatter.format(fields, properties));
+    }
+
+    @Test
+    void excludesScopedDataKeysByAddingTheirGroupPrefix() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setExcludeDataInKeys(List.of("userId"));
+        properties.setExcludeDataOutKeys(List.of("userId"));
+        properties.setExcludeDataInOutKeys(List.of("userId"));
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("data_in_userId", "in");
+        fields.put("data_out_userId", "out");
+        fields.put("data_in_out_userId", "inOut");
+        fields.put("request_id", "id");
+
+        assertEquals("request_id\nid", formatter.format(fields, properties));
+    }
+
+    @Test
+    void excludesOnlyTheConfiguredDataGroup() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setExcludeDataInOutKeys(List.of("currency"));
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("data_in_currency", "in");
+        fields.put("data_in_out_currency", "inOut");
+        fields.put("data_out_currency", "out");
+
+        assertEquals("data_in_currency|data_out_currency\nin|out", formatter.format(fields, properties));
+    }
+
+    @Test
+    void scopedExclusionDoesNotRemoveTheBareDataKey() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setExcludeDataInKeys(List.of("amount"));
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("data_in", "keep");
+        fields.put("data_in_amount", "10");
+
+        assertEquals("data_in\nkeep", formatter.format(fields, properties));
+    }
+
+    @Test
+    void warnsForMissingScopedKeyWithOriginalAndEffectiveKey() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setExcludeDataOutKeys(List.of("missing"));
+
+        assertEquals("data_out_clientId\nCLIENT-1",
+                formatter.format(fieldsOf("data_out_clientId", "CLIENT-1"), properties));
+
+        assertEquals(1, appender.list.size());
+        String message = appender.list.get(0).getFormattedMessage();
+        assertTrue(message.contains("exclude-data-out-keys"));
+        assertTrue(message.contains("'missing'"));
+        assertTrue(message.contains("data_out_missing"));
+    }
+
+    @Test
     void removesExcludedKeysPresentWithoutWarning() {
         FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
         properties.setExcludedKeys(List.of("b"));

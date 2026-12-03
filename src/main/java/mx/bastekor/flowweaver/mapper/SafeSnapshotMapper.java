@@ -181,6 +181,7 @@ public final class SafeSnapshotMapper {
         signature.setArgs(unmapArgs(mapArgsJson));
         final boolean exception = isException(mapObjectJson);
         signature.setException(exception);
+        signature.setExceptionDetail(exception ? unmapException(mapObjectJson) : null);
         signature.setResponse(exception ? null : unmapObject(mapObjectJson, (Class<T>) resolveResponseType(mapArgsJson)));
         return signature;
     }
@@ -194,6 +195,28 @@ public final class SafeSnapshotMapper {
             return root != null && root.isObject() && root.has("exception");
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> unmapException(final String mapObjectJson) {
+        if (mapObjectJson == null) {
+            return null;
+        }
+        try {
+            JsonNode root = MAPPER.readTree(mapObjectJson);
+            JsonNode exception = root == null ? null : root.get("exception");
+            if (exception == null || exception.isNull() || exception.isMissingNode()) {
+                return null;
+            }
+            if (exception.isObject()) {
+                return MAPPER.treeToValue(exception, Map.class);
+            }
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("value", MAPPER.treeToValue(exception, Object.class));
+            return detail;
+        } catch (Exception e) {
+            return null;
         }
     }
 

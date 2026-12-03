@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 public class InventoryService {
 
     @AuditTrail(
-            parentCode = OrderConstants.CREATE_ORDER,
+            businessLogCode = OrderConstants.CREATE_ORDER,
             code = OrderConstants.RESERVE_STOCK,
             description = "args[0].items[0].sku",
             defaultDescription = "Sin artículos",

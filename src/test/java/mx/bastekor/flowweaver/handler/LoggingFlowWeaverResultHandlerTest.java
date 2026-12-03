@@ -21,6 +21,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.MAPPED_DURATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.METHOD_DURATION;
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,21 +72,24 @@ class LoggingFlowWeaverResultHandlerTest {
     }
 
     @Test
-    void addsDurationFieldsBeforeFormatting() {
+    void passesThroughFieldsAlreadyResolvedByTheService() {
         FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
         FrameFormatter formatter = mock(FrameFormatter.class);
         when(formatter.format(anyMap(), same(properties))).thenReturn("frame");
         LoggingFlowWeaverResultHandler handler = new LoggingFlowWeaverResultHandler(properties, formatter);
         FlowWeaverResponse response = response(Map.of());
-        response.setMappedDuration("5ms");
+        Map<String, Object> fields = new HashMap<>();
+        fields.put(METHOD_DURATION, "10ms");
+        fields.put(MAPPED_DURATION, "5ms");
+        response.setFields(fields);
 
         handler.handle(response);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> fieldsCaptor = ArgumentCaptor.forClass(Map.class);
         org.mockito.Mockito.verify(formatter).format(fieldsCaptor.capture(), same(properties));
-        assertTrue(fieldsCaptor.getValue().containsKey("methodDuration"));
-        assertEquals("5ms", fieldsCaptor.getValue().get("mappedDuration"));
+        assertEquals("10ms", fieldsCaptor.getValue().get(METHOD_DURATION));
+        assertEquals("5ms", fieldsCaptor.getValue().get(MAPPED_DURATION));
     }
 
     @Test
@@ -122,7 +127,11 @@ class LoggingFlowWeaverResultHandlerTest {
     }
 
     private String loggedMessage() {
-        assertTrue(!appender.list.isEmpty(), "No se capturó ningún log");
-        return appender.list.get(appender.list.size() - 1).getFormattedMessage();
+        String currentThread = Thread.currentThread().getName();
+        List<ILoggingEvent> events = appender.list.stream()
+                .filter(event -> currentThread.equals(event.getThreadName()))
+                .toList();
+        assertTrue(!events.isEmpty(), "No se capturó ningún log en el hilo actual");
+        return events.get(events.size() - 1).getFormattedMessage();
     }
 }

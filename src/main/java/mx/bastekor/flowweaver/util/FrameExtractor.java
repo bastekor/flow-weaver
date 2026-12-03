@@ -9,17 +9,43 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Date;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 
+/**
+ * Aplana un objeto a un {@link Map} de claves planas.
+ * <p>
+ * Reglas del contrato de claves:
+ * </p>
+ * <ul>
+ *   <li>Si el campo tiene {@link JsonProperty} con valor no vacío, se usa ese
+ *   valor literal; si no, se usa {@link Field#getName()} literal. No hay
+ *   conversión automática a snake_case.</li>
+ *   <li>Los objetos anidados se recorren agregando un {@code _} por nivel,
+ *   por ejemplo {@code address_streetName}.</li>
+ *   <li>Las entradas de un {@link Map} se expanden como
+ *   {@code <prefijo>_<key>} usando la key literal del mapa. El valor no se
+ *   aplana recursivamente, aunque sea otro mapa o un POJO.</li>
+ *   <li>Los mapas anidados respetan el estilo de sus propias keys; el
+ *   extractor no las normaliza.</li>
+ *   <li>{@code maxDepth} solo limita el recorrido de objetos anidados, no la
+ *   expansión de mapas.</li>
+ *   <li>Se omiten campos {@code static}, {@code transient}, sintéticos y los
+ *   marcados con {@link JsonIgnore}.</li>
+ * </ul>
+ * <p>
+ * El resultado es un {@link LinkedHashMap}, por lo que conserva el orden de
+ * inserción del recorrido.
+ * </p>
+ */
 @Slf4j
 @Component
 public class FrameExtractor {
 
     public Map<String, Object> extract(Object obj, int maxDepth) {
-        Map<String, Object> result = new HashMap<>();
+        Map<String, Object> result = new LinkedHashMap<>();
         this.extractRecursive(EMPTY, obj, result, 0, maxDepth);
         return result;
     }

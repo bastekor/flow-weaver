@@ -113,19 +113,19 @@ class FlowWeaverAspectFunctionalTest {
         @Autowired
         private CustomerRepositoryTest customerRepository;
 
-        @AuditTrail(code = "CREATE_CUSTOMER", parentCode = "TEST_2")
+        @AuditTrail(code = "CREATE_CUSTOMER", businessLogCode = "TEST_2")
         public CustomerDTO createCustomer(CustomerDTO customer) {
             return customerRepository.save(customer);
         }
 
-        @AuditTrail(code = "SELL_PRODUCT", mode = Mode.DYNAMIC, parentCode = "TEST_2")
+        @AuditTrail(code = "SELL_PRODUCT", mode = Mode.DYNAMIC, businessLogCode = "TEST_2")
         public String venderProducto(String producto) {
             return "Vendido: " + producto;
         }
 
         @AuditTrail(
                 code = "BUY_PRODUCT",
-                parentCode = "TEST_2",
+                businessLogCode = "TEST_2",
                 dataIn = {
                         @DataParam(key = "totalClientes", value = "args[0].size()", defaultValue = "0")
                 }
@@ -134,14 +134,14 @@ class FlowWeaverAspectFunctionalTest {
             return "Comprado para " + customers.size() + " clientes";
         }
 
-        @AuditTrail(code = "UPDATE_STOCK", mode = Mode.MERGED, parentCode = "TEST_2")
+        @AuditTrail(code = "UPDATE_STOCK", mode = Mode.MERGED, businessLogCode = "TEST_2")
         public String actualizarStock(String param1, List<CustomerDTO> customers) {
             return "Stock actualizado";
         }
 
         @AuditTrail(
                 code = "GENERATE_PROFITS",
-                parentCode = "TEST_2",
+                businessLogCode = "TEST_2",
                 dataOut = {
                         @DataParam(key = "total", value = "response", defaultValue = "0")
                 }
@@ -156,7 +156,7 @@ class FlowWeaverAspectFunctionalTest {
 
         @AuditTrail(
                 code = "SAVE_CUSTOMER",
-                parentCode = "TEST_2",
+                businessLogCode = "TEST_2",
                 description = "args[0].name",
                 defaultDescription = "Guardando cliente"
         )

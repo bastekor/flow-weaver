@@ -27,6 +27,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -129,7 +130,7 @@ public abstract class AbstractHandlerRetryTest {
         awaitFallbackLog();
 
         assertEquals(1, attempts.get());
-        assertEquals(StatusEnum.EXTERNAL_FAILURE, captured.get(0).getFields().get("process-status"));
+        assertEquals(StatusEnum.EXTERNAL_FAILURE, captured.get(0).getFields().get(PROCESS_STATUS));
         assertTrue(loggedMessages().stream().anyMatch(message -> message.contains(" - Flow Weaver Result(")));
     }
 
@@ -148,7 +149,7 @@ public abstract class AbstractHandlerRetryTest {
         awaitFallbackLog();
 
         assertEquals(1, attempts.get());
-        assertEquals(StatusEnum.EXTERNAL_ERROR, captured.get(0).getFields().get("process-status"));
+        assertEquals(StatusEnum.EXTERNAL_ERROR, captured.get(0).getFields().get(PROCESS_STATUS));
     }
 
     @Test

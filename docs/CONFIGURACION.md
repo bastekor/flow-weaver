@@ -22,6 +22,7 @@ Un ejemplo listo para copiar se encuentra en [`docs/application.example.yml`](./
   - [5.2 Salida DUAL_LINE](#52-salida-dual_line)
   - [5.3 Salida SINGLE_LINE](#53-salida-single_line)
   - [5.4 Ejemplos de exclusión y errores](#54-ejemplos-de-exclusión-y-errores)
+  - [5.5 Exclusión por grupo de datos](#55-exclusión-por-grupo-de-datos)
 - [6. Equivalencia con `application.properties`](#6-equivalencia-con-applicationproperties)
 
 ---
@@ -71,6 +72,15 @@ Reglas:
 - `1..10`: se usa el valor indicado.
 - `0` o negativo: se aplica **1 intento** y se emite un `WARN` al arranque.
 - Mayor que `10`: se aplica **10** y se emite un `WARN` al arranque.
+
+**Comportamiento de reintento:**
+
+- Un reintento solo ocurre si el handler lanza una `FlowWeaverException` **recuperable**.
+- La librería no repara fallos externos: vuelve a invocar el **mismo handler** con el mismo `FlowWeaverResponse`.
+- Para que el siguiente intento sea útil, la implementación custom debe corregir o ajustar la causa durante el intento fallido (o dejar el estado listo). Si no lo hace, el mismo fallo se repetirá hasta agotar los intentos.
+- Excepción interna de la librería: la autocorrección de separadores idénticos en modo `SINGLE_LINE`.
+- Si el handler no implementa reparación, `max-attempts: 1` evita reintentos inútiles.
+- Al agotar los intentos o ante fallo no recuperable, se registra el error y se emite la traza de fallback según `print-fallback`; el flujo de negocio no se interrumpe.
 
 La validación ocurre al iniciar la aplicación (`FlowWeaverBehaviorProperties`), sin lanzar excepciones ni romper el flujo de negocio. Los mensajes están centralizados y muestran primero el valor recibido y después el valor efectivo aplicado:
 
@@ -146,7 +156,6 @@ Cada entrada del mapa corresponde a un `BusinessLogDTO` con los siguientes campo
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `correlationId` | `String` | Identificador de correlación (se ignora al hacer merge en `UtilMapper`). |
 | `group` | `String` | Grupo/Categoría del flujo de negocio. |
 | `code` | `String` | Código del flujo de negocio. Coincide con la clave del mapa. |
 | `description` | `String` | Expresión a resolver para obtener la descripción. Soporta rutas JSON (p. ej. `arg[1]`, `request.clientId`). |
@@ -164,9 +173,19 @@ Cada entrada del mapa corresponde a un `BusinessLogDTO` con los siguientes campo
 
 | Campo | Descripción |
 |---|---|
-| `key` | Clave con la que se expondrá el valor (se usa como nombre del campo en la salida). |
+| `key` | Clave con la que se expondrá el valor. Se usa **literal**: no se convierte a snake_case ni se normaliza de ninguna forma. |
 | `value` | Expresión a resolver (ruta JSON sobre la firma/response). |
 | `defaultValue` | Valor por defecto si la expresión no resuelve. |
+
+**Cómo se forma la key final del `DataParam`:**
+
+| Lista | Key final en `fields` | Ejemplo con `key: userId` |
+|---|---|---|
+| `data-in` | `data_in_` + `key` | `data_in_userId` |
+| `data-out` | `data_out_` + `key` | `data_out_userId` |
+| `data-in-out` | `data_in_out_` + `key` | `data_in_out_userId` |
+
+> La key se conserva tal como se escribió. Si usas camelCase en `key`, la key final del frame también llevará camelCase en el sufijo. Para excluirla con `flow-weaver.frame.excluded-keys`, debes usar la key final completa, por ejemplo `data_out_userId`; `userId` o `data_out_user_id` no coinciden.
 
 Los `DataParamDTO[]` se pueden escribir en forma compacta (`- { key: ..., value: ..., default-value: ... }`) o desglosada. Aquí se usa la forma desglosada para que se vea claro el equivalente en properties:
 
@@ -174,7 +193,6 @@ Los `DataParamDTO[]` se pueden escribir en forma compacta (`- { key: ..., value:
 flow-weaver:
   business-logs:
     EXECUTE-PAYMENT:
-      correlation-id: CORR-1001
       group: PAYMENTS
       code: EXECUTE-PAYMENT
       description: arg[1]
@@ -204,7 +222,6 @@ flow-weaver:
 Equivalente en `.properties`:
 
 ```properties
-flow-weaver.business-logs.EXECUTE-PAYMENT.correlation-id=CORR-1001
 flow-weaver.business-logs.EXECUTE-PAYMENT.group=PAYMENTS
 flow-weaver.business-logs.EXECUTE-PAYMENT.code=EXECUTE-PAYMENT
 flow-weaver.business-logs.EXECUTE-PAYMENT.description=arg[1]
@@ -244,13 +261,13 @@ En `MERGED`, campos del `DataParamDTO[]` se combinan por su `key`: los `key` pre
 
 ## 4. Audit Trails dinámicos (`flow-weaver.audit-trails`)
 
-Mapa de configuración de los `@AuditTrail`. **La clave es el `code` del `@AuditTrail`** (no el `parentCode`/`flowCode`).
+Mapa de configuración de los `@AuditTrail`. **La clave es el `code` del `@AuditTrail`** (no el `businessLogCode`).
 
 Cada entrada es un `AuditTrailDTO`, que **hereda todos los campos de `BusinessLogDTO`**, más un campo adicional:
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `flowCode` | `String` | Código del flujo de negocio padre (equivale al `parentCode` del `@AuditTrail`). |
+| `businessLogCode` | `String` | Código del `@BusinessLog` al que se vincula el `@AuditTrail`. Homólogo de `@AuditTrail.businessLogCode`; en propiedades se escribe `business-log-code`. |
 
 Ejemplo completo con los tres arreglos `data-*` desglosados:
 
@@ -259,7 +276,7 @@ flow-weaver:
   audit-trails:
     DEBIT-ACCOUNT:
       group: PAYMENTS
-      flow-code: EXECUTE-PAYMENT
+      business-log-code: EXECUTE-PAYMENT
       code: DEBIT-ACCOUNT
       default-description: Aplicando cargo a cuenta de origen
       default-value: Cargo aplicado correctamente
@@ -279,7 +296,7 @@ flow-weaver:
 
     CREDIT-ACCOUNT:
       group: PAYMENTS
-      flow-code: EXECUTE-PAYMENT
+      business-log-code: EXECUTE-PAYMENT
       code: CREDIT-ACCOUNT
       default-description: Aplicando abono a cuenta destino
       default-value: Abono aplicado correctamente
@@ -290,7 +307,7 @@ Equivalente en `.properties`:
 
 ```properties
 flow-weaver.audit-trails.DEBIT-ACCOUNT.group=PAYMENTS
-flow-weaver.audit-trails.DEBIT-ACCOUNT.flow-code=EXECUTE-PAYMENT
+flow-weaver.audit-trails.DEBIT-ACCOUNT.business-log-code=EXECUTE-PAYMENT
 flow-weaver.audit-trails.DEBIT-ACCOUNT.code=DEBIT-ACCOUNT
 flow-weaver.audit-trails.DEBIT-ACCOUNT.default-description=Aplicando cargo a cuenta de origen
 flow-weaver.audit-trails.DEBIT-ACCOUNT.default-value=Cargo aplicado correctamente
@@ -306,7 +323,7 @@ flow-weaver.audit-trails.DEBIT-ACCOUNT.data-in-out[0].value=request.currency
 flow-weaver.audit-trails.DEBIT-ACCOUNT.data-in-out[0].default-value=MXN
 
 flow-weaver.audit-trails.CREDIT-ACCOUNT.group=PAYMENTS
-flow-weaver.audit-trails.CREDIT-ACCOUNT.flow-code=EXECUTE-PAYMENT
+flow-weaver.audit-trails.CREDIT-ACCOUNT.business-log-code=EXECUTE-PAYMENT
 flow-weaver.audit-trails.CREDIT-ACCOUNT.code=CREDIT-ACCOUNT
 flow-weaver.audit-trails.CREDIT-ACCOUNT.default-description=Aplicando abono a cuenta destino
 flow-weaver.audit-trails.CREDIT-ACCOUNT.default-value=Abono aplicado correctamente
@@ -328,9 +345,13 @@ Configura cómo se imprime el log de resultado que genera la librería (`FrameFo
 | `output-mode` | `OutputMode` | `DUAL_LINE` | `DUAL_LINE` o `SINGLE_LINE`. |
 | `entry-separator` | `String` | `\|` | Separador entre campos. |
 | `pair-separator` | `String` | `=` | Separador clave/valor (solo en `SINGLE_LINE`). |
-| `skip-nulls` | `boolean` | `false` | Omite campos con valor `null`. |
-| `skip-blanks` | `boolean` | `false` | Omite campos vacíos o solo espacios. |
-| `excluded-keys` | `List<String>` | `[]` | Claves a excluir de la salida. |
+| `skip-nulls` | `boolean` | `false` | Omite campos con valor `null`. No afecta vacíos ni espacios. |
+| `skip-blanks` | `boolean` | `false` | Omite valores vacíos o de solo espacios. Conserva los `null`; para quitarlos usa `skip-nulls` o `skip-nulls-and-blanks`. |
+| `skip-nulls-and-blanks` | `boolean` | `false` | Omite `null`, vacíos y solo espacios en una sola pasada. Si está activo, tiene precedencia sobre `skip-nulls` y `skip-blanks`. |
+| `excluded-keys` | `List<String>` | `[]` | Claves finales exactas a excluir de la salida. |
+| `exclude-data-in-keys` | `List<String>` | `[]` | Sufijos de `dataIn` a excluir. La librería antepone `data_in_` a cada entrada. |
+| `exclude-data-out-keys` | `List<String>` | `[]` | Sufijos de `dataOut` a excluir. La librería antepone `data_out_` a cada entrada. |
+| `exclude-data-in-out-keys` | `List<String>` | `[]` | Sufijos de `dataInOut` a excluir. La librería antepone `data_in_out_` a cada entrada. |
 | `show-errors` | `boolean` | `false` | Muestra la sección de errores de resolución (fallback). |
 
 ```yaml
@@ -341,9 +362,16 @@ flow-weaver:
     pair-separator: "="
     skip-nulls: false
     skip-blanks: false
+    skip-nulls-and-blanks: false
     excluded-keys:
-      - hostName
-      - ipAddress
+      - host_name
+      - ip_address
+    exclude-data-in-keys:
+      - amount
+    exclude-data-out-keys:
+      - clientId
+    exclude-data-in-out-keys:
+      - currency
     show-errors: true
 ```
 
@@ -355,8 +383,12 @@ flow-weaver.frame.entry-separator=|
 flow-weaver.frame.pair-separator==
 flow-weaver.frame.skip-nulls=false
 flow-weaver.frame.skip-blanks=false
-flow-weaver.frame.excluded-keys[0]=hostName
-flow-weaver.frame.excluded-keys[1]=ipAddress
+flow-weaver.frame.skip-nulls-and-blanks=false
+flow-weaver.frame.excluded-keys[0]=host_name
+flow-weaver.frame.excluded-keys[1]=ip_address
+flow-weaver.frame.exclude-data-in-keys[0]=amount
+flow-weaver.frame.exclude-data-out-keys[0]=clientId
+flow-weaver.frame.exclude-data-in-out-keys[0]=currency
 flow-weaver.frame.show-errors=true
 ```
 
@@ -401,14 +433,94 @@ flow-weaver.frame.pair-separator==
 
 ### 5.4 Ejemplos de exclusión y errores
 
-- **`excluded-keys`**: si agregas, por ejemplo, `hostName` e `ipAddress`, esos campos no se muestran en el frame. Si alguna clave configurada no aparece en el `entries` de una petición, se emite un `WARN` **por clave y por evento** (no hay deduplicación entre peticiones):
+- **`excluded-keys`**: si agregas, por ejemplo, `host_name` e `ip_address`, esos campos no se muestran en el frame. La comparación es **exacta, sensible a mayúsculas** y se hace contra la key final ya aplanada. No hay normalización ni inferencia de prefijos.
+
+  **Cómo obtener la key final:**
+
+  | Origen | Key final | Filtro correcto |
+  |---|---|---|
+  | Campo del `RequestDTO` con `@JsonProperty("request_id")` | `request_id` | `request_id` |
+  | `@DataParam(key = "userId")` en `data-out` | `data_out_userId` | `data_out_userId` |
+  | `@DataParam(key = "userId")` en `data-in-out` | `data_in_out_userId` | `data_in_out_userId` |
+  | POJO externo procesado con `FrameExtractor`, campo `customerId` sin `@JsonProperty` | `customerId` | `customerId` |
+  | POJO externo con `@JsonProperty("customer_id")` | `customer_id` | `customer_id` |
+
+  Ejemplo de configuración para excluir un `@DataParam` declarado en camelCase:
+
+  ```yaml
+  flow-weaver:
+    frame:
+      excluded-keys:
+        - data_out_userId
+  ```
+
+  ```properties
+  flow-weaver.frame.excluded-keys[0]=data_out_userId
+  ```
+
+  Configurar `userId` no excluye nada: el frame contiene `data_out_userId`, así que la clave configurada no aparece y se emite el `WARN`. Lo mismo ocurre si se configura `data_out_user_id` para una key declarada como `userId`.
+
+  Si alguna clave configurada no aparece en el `entries` de una petición, se emite un `WARN` **por clave y por evento** (no hay deduplicación entre peticiones):
 
   ```
   WARN flow-weaver.frame.excluded-keys contiene 'data_in_total' que no apareció en el frame; verifica el nombre de la clave o si el campo es condicional.
   ```
 
   Las claves que sí se excluyen no generan aviso. No lanza excepción: la clave ausente simplemente no afecta la salida.
+
+  **Importante:** `excluded-keys` filtra solo el frame (`fields`). No filtra `requestDTO.getResolutions()`, así que una key excluida puede seguir apareciendo en la sección de errores si su resolución falló y `show-errors=true`.
+
+  Para keys dinámicas de `dataIn`, `dataOut` y `dataInOut`, usa las listas por grupo de la sección 5.5.
 - **`show-errors`**: al activarlo, si alguna expresión no se resolvió (cayó en fallback), se agrega una sección de errores bajo el frame mostrando la clave, el mensaje y las sugerencias de cada resolución fallida. El fallback del handler (`flow-weaver.behavior.print-fallback`) es independiente: fuerza `show-errors=true` con su propio `FlowWeaverFrameProperties` y no toma los valores de este nodo.
+
+### 5.5 Exclusión por grupo de datos
+
+`excluded-keys` sirve para claves exactas, pero las datas son dinámicas: cada `@DataParam` produce una key distinta. Para eso existen tres listas que se aplican por grupo:
+
+| Propiedad | Prefijo interno | Entrada | Key final excluida |
+|---|---|---|---|
+| `exclude-data-in-keys` | `data_in_` | `amount` | `data_in_amount` |
+| `exclude-data-out-keys` | `data_out_` | `clientId` | `data_out_clientId` |
+| `exclude-data-in-out-keys` | `data_in_out_` | `currency` | `data_in_out_currency` |
+
+**La entrada es solo el sufijo**, nunca la key final. La librería antepone el prefijo fijo del grupo. Además, la entrada se usa **literal**, igual que en `@DataParam`:
+
+| Anotación | Entrada correcta | No funciona |
+|---|---|---|
+| `@DataParam(key = "userId")` en `dataOut` | `userId` | `user_id`, `data_out_userId` |
+| `@DataParam(key = "clientId")` en `dataInOut` | `clientId` | `client_id`, `data_in_out_clientId` |
+
+```yaml
+flow-weaver:
+  frame:
+    exclude-data-in-keys:
+      - amount
+    exclude-data-out-keys:
+      - clientId
+    exclude-data-in-out-keys:
+      - currency
+```
+
+```properties
+flow-weaver.frame.exclude-data-in-keys[0]=amount
+flow-weaver.frame.exclude-data-out-keys[0]=clientId
+flow-weaver.frame.exclude-data-in-out-keys[0]=currency
+```
+
+Reglas:
+
+1. **Cada lista toca solo su grupo.** `exclude-data-in-keys` con `amount` excluye `data_in_amount`; no toca `data_out_amount` ni `data_in_out_amount`.
+2. **La key padre no se excluye con estas listas.** `data_in`, `data_out` y `data_in_out` siguen apareciendo. Para quitarlas usa `excluded-keys` con la key exacta.
+3. **Los `WARN` son iguales a `excluded-keys`.** Si una entrada no aparece en el frame, se emite un aviso por entrada y por evento, mostrando la entrada original y la key final:
+
+   ```
+   WARN flow-weaver.frame.exclude-data-in-keys contiene 'userId' (key final 'data_in_userId') que no apareció en el frame; verifica el nombre de la clave o si el campo es condicional.
+   ```
+
+4. **Solo filtran el frame.** No filtran `requestDTO.getResolutions()` ni la sección de errores.
+5. **Se combinan con `excluded-keys`.** La unión de todas las claves configuradas es la que se excluye; si una misma key aparece en más de una lista, se avisa una sola vez.
+
+> Caso ambiguo del esquema plano: una key de `dataIn` que empiece con `out_` (por ejemplo `out_currency`) produce `data_in_out_currency`, la misma key que un `dataInOut` con `currency`. La librería no puede distinguirlas; la entrada se aplica a la key final resultante.
 
 ---
 
@@ -426,12 +538,15 @@ flow-weaver.frame.entry-separator=|
 flow-weaver.frame.pair-separator==
 flow-weaver.frame.skip-nulls=false
 flow-weaver.frame.skip-blanks=false
+flow-weaver.frame.skip-nulls-and-blanks=false
 flow-weaver.frame.show-errors=true
-flow-weaver.frame.excluded-keys[0]=hostName
-flow-weaver.frame.excluded-keys[1]=ipAddress
+flow-weaver.frame.excluded-keys[0]=host_name
+flow-weaver.frame.excluded-keys[1]=ip_address
+flow-weaver.frame.exclude-data-in-keys[0]=amount
+flow-weaver.frame.exclude-data-out-keys[0]=clientId
+flow-weaver.frame.exclude-data-in-out-keys[0]=currency
 
 # BusinessLogs dinámicos
-flow-weaver.business-logs.EXECUTE-PAYMENT.correlation-id=CORR-1001
 flow-weaver.business-logs.EXECUTE-PAYMENT.group=PAYMENTS
 flow-weaver.business-logs.EXECUTE-PAYMENT.code=EXECUTE-PAYMENT
 flow-weaver.business-logs.EXECUTE-PAYMENT.description=arg[1]
@@ -457,7 +572,7 @@ flow-weaver.business-logs.VALIDATE-CLIENT.mode=DYNAMIC
 
 # AuditTrails dinámicos
 flow-weaver.audit-trails.DEBIT-ACCOUNT.group=PAYMENTS
-flow-weaver.audit-trails.DEBIT-ACCOUNT.flow-code=EXECUTE-PAYMENT
+flow-weaver.audit-trails.DEBIT-ACCOUNT.business-log-code=EXECUTE-PAYMENT
 flow-weaver.audit-trails.DEBIT-ACCOUNT.code=DEBIT-ACCOUNT
 flow-weaver.audit-trails.DEBIT-ACCOUNT.default-description=Aplicando cargo
 flow-weaver.audit-trails.DEBIT-ACCOUNT.mode=MERGED

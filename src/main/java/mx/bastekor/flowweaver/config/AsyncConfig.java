@@ -2,7 +2,6 @@ package mx.bastekor.flowweaver.config;
 
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.context.FlowWeaverContext;
-import mx.bastekor.flowweaver.context.ThreadContainer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.TaskDecorator;
@@ -10,10 +9,6 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
-
-import static mx.bastekor.flowweaver.context.FlowWeaverContext.clearCurrentThreadContainer;
-import static mx.bastekor.flowweaver.context.FlowWeaverContext.peekThreadContainerExists;
-import static mx.bastekor.flowweaver.context.FlowWeaverContext.setCurrentThreadContainer;
 
 @Slf4j
 @EnableAsync
@@ -35,34 +30,23 @@ public class AsyncConfig {
     }
 
     /**
-     * TaskDecorator que propaga el contexto de BusinessLog a threads async
+     * TaskDecorator que propaga el contexto de FlowWeaver a threads async.
+     * Captura snapshot al decorar y restaura el contexto previo del worker al finalizar.
      */
-    static class FlowWeaverTaskDecorator implements TaskDecorator {
+    public static class FlowWeaverTaskDecorator implements TaskDecorator {
 
         @Override
-        public Runnable decorate(Runnable runnable) {
-            ThreadContainer parentThreadContainer = FlowWeaverContext.getCurrentThreadContainer();
-            String parentThreadName = Thread.currentThread().getName();
+        public Runnable decorate(final Runnable runnable) {
+            final FlowWeaverContext.Snapshot snapshot = FlowWeaverContext.snapshot();
+            final String parentThreadName = Thread.currentThread().getName();
 
             return () -> {
-                String asyncThreadName = Thread.currentThread().getName();
-                // Detectar si ya existe uno en el hijo
-                boolean contextoPrevio = peekThreadContainerExists();
-
-                try {
-                    if (!contextoPrevio) {
-                        // Propagar sólo si el hijo NO tenía uno propio
-                        setCurrentThreadContainer(parentThreadContainer);
-                        log.debug("Contexto propagado de [{}] a [{}]", parentThreadName, asyncThreadName);
-                    }
+                if (snapshot == null) {
                     runnable.run();
-
-                } finally {
-                    // Solo limpiar si el hilo async NO heredó el contexto del padre
-                    if (!contextoPrevio) {
-                        clearCurrentThreadContainer();
-                    }
+                    return;
                 }
+                log.debug("Contexto propagado de [{}] a [{}]", parentThreadName, Thread.currentThread().getName());
+                FlowWeaverContext.runWith(snapshot, runnable);
             };
         }
     }

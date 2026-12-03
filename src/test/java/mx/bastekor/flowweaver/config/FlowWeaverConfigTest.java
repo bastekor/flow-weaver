@@ -30,7 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.frame.output-mode=SINGLE_LINE",
         "flow-weaver.frame.entry-separator=;",
         "flow-weaver.frame.pair-separator=:",
-        "flow-weaver.frame.excluded-keys[0]=hostName",
+        "flow-weaver.frame.skip-nulls-and-blanks=true",
+        "flow-weaver.frame.excluded-keys[0]=host_name",
+        "flow-weaver.frame.exclude-data-in-keys[0]=amount",
+        "flow-weaver.frame.exclude-data-out-keys[0]=clientId",
+        "flow-weaver.frame.exclude-data-in-out-keys[0]=currency",
         "flow-weaver.frame.show-errors=true",
         "flow-weaver.business-logs.EXECUTE-PAYMENT.group=PAYMENTS",
         "flow-weaver.business-logs.EXECUTE-PAYMENT.code=EXECUTE-PAYMENT",
@@ -39,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.business-logs.EXECUTE-PAYMENT.data-out[0].value=request.clientId",
         "flow-weaver.business-logs.EXECUTE-PAYMENT.data-out[0].default-value=Desconocido",
         "flow-weaver.audit-trails.DEBIT-ACCOUNT.group=PAYMENTS",
-        "flow-weaver.audit-trails.DEBIT-ACCOUNT.flow-code=EXECUTE-PAYMENT",
+        "flow-weaver.audit-trails.DEBIT-ACCOUNT.business-log-code=EXECUTE-PAYMENT",
         "flow-weaver.audit-trails.DEBIT-ACCOUNT.code=DEBIT-ACCOUNT",
         "flow-weaver.audit-trails.DEBIT-ACCOUNT.mode=MERGED"
 })
@@ -69,7 +73,11 @@ class FlowWeaverConfigTest {
         assertEquals(OutputMode.SINGLE_LINE, frameProperties.getOutputMode());
         assertEquals(";", frameProperties.getEntrySeparator());
         assertEquals(":", frameProperties.getPairSeparator());
-        assertEquals(List.of("hostName"), frameProperties.getExcludedKeys());
+        assertTrue(frameProperties.isSkipNullsAndBlanks());
+        assertEquals(List.of("host_name"), frameProperties.getExcludedKeys());
+        assertEquals(List.of("amount"), frameProperties.getExcludeDataInKeys());
+        assertEquals(List.of("clientId"), frameProperties.getExcludeDataOutKeys());
+        assertEquals(List.of("currency"), frameProperties.getExcludeDataInOutKeys());
         assertTrue(frameProperties.isShowErrors());
     }
 
@@ -89,7 +97,7 @@ class FlowWeaverConfigTest {
         assertEquals("Desconocido", businessLog.getDataOut()[0].getDefaultValue());
 
         assertNotNull(rootProperties.getAuditTrails().get("DEBIT-ACCOUNT"));
-        assertEquals("EXECUTE-PAYMENT", rootProperties.getAuditTrails().get("DEBIT-ACCOUNT").getFlowCode());
+        assertEquals("EXECUTE-PAYMENT", rootProperties.getAuditTrails().get("DEBIT-ACCOUNT").getBusinessLogCode());
     }
 
     @Test

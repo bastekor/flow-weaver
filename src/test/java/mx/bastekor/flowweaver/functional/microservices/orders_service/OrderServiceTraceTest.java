@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit;
 import static mx.bastekor.flowweaver.functional.microservices.orders_service.constant.OrderConstants.CALCULATE_TOTAL;
 import static mx.bastekor.flowweaver.functional.microservices.orders_service.constant.OrderConstants.CREATE_ORDER;
 import static mx.bastekor.flowweaver.functional.microservices.orders_service.constant.OrderConstants.SEND_CONFIRMATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -66,7 +67,7 @@ import static org.mockito.Mockito.doAnswer;
         "flow-weaver.business-logs.CREATE-ORDER.data-in-out[4].value=args[0].customerId",
         "flow-weaver.business-logs.CREATE-ORDER.data-in-out[4].default-value=ORIGEN-DESCONOCIDO",
         "flow-weaver.audit-trails.CALCULATE-TOTAL.group=ORDERS-CONFIG",
-        "flow-weaver.audit-trails.CALCULATE-TOTAL.flow-code=CREATE-ORDER",
+        "flow-weaver.audit-trails.CALCULATE-TOTAL.business-log-code=CREATE-ORDER",
         "flow-weaver.audit-trails.CALCULATE-TOTAL.code=CALCULATE-TOTAL",
         "flow-weaver.audit-trails.CALCULATE-TOTAL.mode=DYNAMIC",
         "flow-weaver.audit-trails.CALCULATE-TOTAL.description=request.customerId",
@@ -141,7 +142,7 @@ class OrderServiceTraceTest {
         assertNotNull(root.getResolutions().get("data_in_out_missing").getError());
         assertFalse(root.getResolutions().get("data_in_out_customerId").isFallback());
         assertEquals("NO-RESUELTO", byCode(CREATE_ORDER).getFields().get("data_in_out_missing"));
-        assertEquals(StatusEnum.INTERNAL_SUCCESS, byCode(CREATE_ORDER).getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_SUCCESS, byCode(CREATE_ORDER).getFields().get(PROCESS_STATUS));
 
         List<FlowWeaverResponse> pricing = byCodeAll(CALCULATE_TOTAL);
         assertEquals(2, pricing.size());
@@ -181,7 +182,7 @@ class OrderServiceTraceTest {
                 .findFirst().orElseThrow();
         assertEquals("ID_ERR#", error.getRequestDTO().getId());
         assertEquals("GC_ERR#", error.getRequestDTO().getGroup());
-        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get(PROCESS_STATUS));
     }
 
     @Test

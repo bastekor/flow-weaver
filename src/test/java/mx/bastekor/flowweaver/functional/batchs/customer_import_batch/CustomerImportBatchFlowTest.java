@@ -91,7 +91,7 @@ class CustomerImportBatchFlowTest {
 
         audits.forEach(audit -> {
             assertEquals(root.getCorrelationId(), audit.getCorrelationId());
-            assertEquals(IMPORT_CUSTOMERS, audit.getParentCode());
+            assertEquals(IMPORT_CUSTOMERS, audit.getBusinessLogCode());
             assertEquals(GROUP, audit.getGroup());
             assertEquals(StatusEnum.SOURCE_SUCCESS, audit.getStatus());
         });

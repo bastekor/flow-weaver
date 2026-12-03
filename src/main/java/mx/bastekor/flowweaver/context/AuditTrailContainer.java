@@ -31,7 +31,7 @@ public class AuditTrailContainer {
     private String correlationId;
     @Setter
     @Getter
-    private String parentCode;
+    private String businessLogCode;
 
     @Setter
     @Getter
@@ -42,6 +42,12 @@ public class AuditTrailContainer {
     @Setter
     @Getter
     private String exitSignature; // firma de salida del metodo
+    @Setter
+    @Getter
+    private String originThreadName;
+    @Setter
+    @Getter
+    private String interceptedThreadName;
     @Setter
     @Getter
     private StatusEnum status;
@@ -61,9 +67,9 @@ public class AuditTrailContainer {
         return Util.getDuration(start, end);
     }
 
-    public void fillInFields(String groupCode, String parentCode, String correlationId, String code) {
-        this.setGroup(groupCode);
-        this.setParentCode(parentCode);
+    public void fillInFields(String group, String businessLogCode, String correlationId, String code) {
+        this.setGroup(group);
+        this.setBusinessLogCode(businessLogCode);
         this.setCorrelationId(correlationId);
         this.setCode(code);
     }

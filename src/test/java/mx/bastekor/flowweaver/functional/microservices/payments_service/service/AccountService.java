@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 public class AccountService {
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "VERIFY-ACCOUNT",
             defaultDescription = "Verificando cuenta de origen",
             defaultValue = "Cuenta de origen verificada correctamente"
@@ -17,7 +17,7 @@ public class AccountService {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "VERIFY-BALANCE",
             defaultDescription = "Verificando saldo disponible",
             defaultValue = "Saldo suficiente verificado"
@@ -27,7 +27,7 @@ public class AccountService {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "VERIFY-OWN-CARD",
             defaultDescription = "Verificando tarjeta propia",
             defaultValue = "Tarjeta propia verificada correctamente"
@@ -37,7 +37,7 @@ public class AccountService {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "VERIFY-THIRD-PARTY",
             defaultDescription = "Verificando cuenta de tercero",
             defaultValue = "Cuenta de tercero verificada correctamente"
@@ -47,7 +47,7 @@ public class AccountService {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "VERIFY-SERVICE",
             defaultDescription = "Verificando servicio a pagar",
             defaultValue = "Servicio verificado correctamente"

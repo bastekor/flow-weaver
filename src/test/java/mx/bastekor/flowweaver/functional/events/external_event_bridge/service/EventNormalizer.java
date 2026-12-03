@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 public class EventNormalizer {
 
     @AuditTrail(
-            parentCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
+            businessLogCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
             code = BridgeEventConstants.NORMALIZE_EVENT,
             mode = Mode.DYNAMIC,
             defaultValue = "SIN-PAYLOAD",

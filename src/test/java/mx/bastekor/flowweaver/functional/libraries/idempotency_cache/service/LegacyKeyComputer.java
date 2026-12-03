@@ -10,7 +10,7 @@ public class LegacyKeyComputer {
 
     /** DYNAMIC sin entrada en la configuración: fuerza el DTO por default de la librería. */
     @AuditTrail(
-            parentCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
+            businessLogCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
             code = IdempotencyConstants.LEGACY_KEY,
             mode = Mode.DYNAMIC,
             defaultValue = "0"

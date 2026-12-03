@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class OrderAuditService {
 
-    /** parentCode vacío: la librería crea un BusinessLog "padrastro" BL# y lo limpia al terminar. */
+    /** businessLogCode vacío: la librería crea un BusinessLog automático BL# y lo limpia al terminar. */
     @AuditTrail(
             code = OrderConstants.RECORD_AUDIT,
             defaultValue = "auditado",

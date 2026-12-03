@@ -95,10 +95,10 @@ class OrderServiceFlowTest {
         audits.forEach(audit -> {
             assertEquals(root.getCorrelationId(), audit.getCorrelationId());
             if (RECORD_AUDIT.equals(audit.getCode())) {
-                assertTrue(audit.getParentCode().startsWith("BL#"));
+                assertTrue(audit.getBusinessLogCode().startsWith("BL#"));
                 assertTrue(audit.getGroup().startsWith("GC#"));
             } else {
-                assertEquals(CREATE_ORDER, audit.getParentCode());
+                assertEquals(CREATE_ORDER, audit.getBusinessLogCode());
                 assertEquals(GROUP, audit.getGroup());
             }
         });

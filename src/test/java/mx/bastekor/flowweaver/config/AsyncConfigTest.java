@@ -38,9 +38,11 @@ class AsyncConfigTest {
     @Test
     void taskDecorator_propagatesParentContextAndClearsIt() throws Exception {
         FlowWeaverContext.clearCurrentThreadContainer();
+        FlowWeaverContext.open("corr-parent");
         ThreadContainer parent = FlowWeaverContext.getCurrentThreadContainer();
+        AtomicReference<String> childCorrelation = new AtomicReference<>();
         Runnable decorated = new AsyncConfig.FlowWeaverTaskDecorator().decorate(() ->
-                assertSame(parent, FlowWeaverContext.getCurrentThreadContainer()));
+                childCorrelation.set(FlowWeaverContext.getCurrentThreadContainer().getCorrelationId()));
         AtomicReference<Throwable> error = new AtomicReference<>();
 
         Thread child = new Thread(() -> {
@@ -55,29 +57,66 @@ class AsyncConfigTest {
         child.start();
         child.join();
 
+        FlowWeaverContext.close();
         assertNull(error.get());
+        assertEquals(parent.getCorrelationId(), childCorrelation.get());
     }
 
     @Test
-    void taskDecorator_doesNotOverwriteOrClearExistingChildContext() throws Exception {
+    void taskDecorator_restoresExistingChildContext() throws Exception {
         FlowWeaverContext.clearCurrentThreadContainer();
+        FlowWeaverContext.open("corr-parent");
+        AtomicReference<String> seenCorrelation = new AtomicReference<>();
         Runnable decorated = new AsyncConfig.FlowWeaverTaskDecorator().decorate(() ->
-                assertTrue(FlowWeaverContext.peekThreadContainerExists()));
+                seenCorrelation.set(FlowWeaverContext.getCurrentThreadContainer().getCorrelationId()));
         AtomicReference<Throwable> error = new AtomicReference<>();
 
         Thread child = new Thread(() -> {
             try {
-                ThreadContainer own = new ThreadContainer();
+                ThreadContainer own = new ThreadContainer("corr-own", true);
                 FlowWeaverContext.setCurrentThreadContainer(own);
                 decorated.run();
                 assertSame(own, FlowWeaverContext.getCurrentThreadContainer());
+                assertEquals("corr-own", FlowWeaverContext.getCurrentThreadContainer().getCorrelationId());
+            } catch (Throwable t) {
+                error.set(t);
+            } finally {
+                FlowWeaverContext.clearCurrentThreadContainer();
+            }
+        });
+        child.start();
+        child.join();
+
+        FlowWeaverContext.close();
+        assertNull(error.get());
+        assertEquals("corr-parent", seenCorrelation.get());
+    }
+
+    @Test
+    void taskDecorator_capturesSnapshotAtDecorationTime() throws Exception {
+        FlowWeaverContext.clearCurrentThreadContainer();
+        FlowWeaverContext.open("corr-1");
+        AtomicReference<String> seen = new AtomicReference<>();
+        Runnable decoratedCapture = new AsyncConfig.FlowWeaverTaskDecorator().decorate(() ->
+                seen.set(FlowWeaverContext.getCurrentThreadContainer().getCorrelationId()));
+        FlowWeaverContext.close();
+
+        FlowWeaverContext.open("corr-2");
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        Thread child = new Thread(() -> {
+            try {
+                FlowWeaverContext.clearCurrentThreadContainer();
+                decoratedCapture.run();
+                assertFalse(FlowWeaverContext.peekThreadContainerExists());
             } catch (Throwable t) {
                 error.set(t);
             }
         });
         child.start();
         child.join();
+        FlowWeaverContext.close();
 
         assertNull(error.get());
+        assertEquals("corr-1", seen.get());
     }
 }

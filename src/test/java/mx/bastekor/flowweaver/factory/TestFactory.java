@@ -84,7 +84,7 @@ public class TestFactory {
 
     public static AuditTrailDTO anAuditTrailDTO() {
         AuditTrailDTO dto = new AuditTrailDTO();
-        dto.setFlowCode("BL");
+        dto.setBusinessLogCode("BL");
         dto.setGroup("G");
         dto.setCode("AT");
         dto.setDescription("desc");
@@ -97,9 +97,9 @@ public class TestFactory {
         return dto;
     }
 
-    public static AuditTrailDTO anAuditTrailDTO(String flowCode, String group, String code, Mode mode) {
+    public static AuditTrailDTO anAuditTrailDTO(String businessLogCode, String group, String code, Mode mode) {
         AuditTrailDTO dto = anAuditTrailDTO();
-        dto.setFlowCode(flowCode);
+        dto.setBusinessLogCode(businessLogCode);
         dto.setGroup(group);
         dto.setCode(code);
         dto.setMode(mode);
@@ -169,19 +169,19 @@ public class TestFactory {
         return anAuditTrailContainer("GROUP", "PARENT", "CODE", auditTrail);
     }
 
-    public static AuditTrailContainer anAuditTrailContainer(String group, String parentCode, String code,
+    public static AuditTrailContainer anAuditTrailContainer(String group, String businessLogCode, String code,
                                                              AuditTrail auditTrail) {
         AuditTrailContainer c = new AuditTrailContainer();
         c.setGroup(group);
-        c.setParentCode(parentCode);
+        c.setBusinessLogCode(businessLogCode);
         c.setCode(code);
         c.setAuditTrail(auditTrail);
         return c;
     }
 
-    public static AuditTrailContainer anAuditTrailContainer(String group, String parentCode, String code,
+    public static AuditTrailContainer anAuditTrailContainer(String group, String businessLogCode, String code,
                                                              AuditTrail auditTrail, Consumer<AuditTrailContainer> customizer) {
-        AuditTrailContainer c = anAuditTrailContainer(group, parentCode, code, auditTrail);
+        AuditTrailContainer c = anAuditTrailContainer(group, businessLogCode, code, auditTrail);
         customizer.accept(c);
         return c;
     }

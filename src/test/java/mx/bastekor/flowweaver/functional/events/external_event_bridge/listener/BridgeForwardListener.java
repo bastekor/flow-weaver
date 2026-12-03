@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 public class BridgeForwardListener {
 
     @AuditTrail(
-            parentCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
+            businessLogCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
             code = BridgeEventConstants.FORWARD_EVENT,
             description = "args[0].eventId",
             defaultDescription = "Sin evento",

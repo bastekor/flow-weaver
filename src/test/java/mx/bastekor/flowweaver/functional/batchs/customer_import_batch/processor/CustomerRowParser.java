@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 public class CustomerRowParser {
 
     @AuditTrail(
-            parentCode = CustomerImportConstants.IMPORT_CUSTOMERS,
+            businessLogCode = CustomerImportConstants.IMPORT_CUSTOMERS,
             code = CustomerImportConstants.PARSE_CUSTOMER_ROW,
             description = "args[0].name",
             defaultDescription = "Sin nombre",
