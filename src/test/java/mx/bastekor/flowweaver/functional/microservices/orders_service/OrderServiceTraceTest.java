@@ -15,7 +15,7 @@ import mx.bastekor.flowweaver.functional.microservices.orders_service.dto.OrderR
 import mx.bastekor.flowweaver.functional.microservices.orders_service.service.PricingService;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.handler.LoggingFlowWeaverResultHandler;
-import mx.bastekor.flowweaver.util.FrameFormatter;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -90,7 +90,7 @@ class OrderServiceTraceTest {
     private FlowWeaverFrameProperties frameProperties;
 
     @Autowired
-    private FrameFormatter frameFormatter;
+    private FlowWeaverTemplateResolver templateResolver;
 
     private final List<FlowWeaverResponse> responses = new CopyOnWriteArrayList<>();
     private final List<String> threads = new CopyOnWriteArrayList<>();
@@ -103,7 +103,7 @@ class OrderServiceTraceTest {
         responses.clear();
         threads.clear();
         Mockito.reset(handler);
-        delegate = new LoggingFlowWeaverResultHandler(frameProperties, frameFormatter);
+        delegate = new LoggingFlowWeaverResultHandler(frameProperties, templateResolver);
         doAnswer(invocation -> {
             FlowWeaverResponse rs = invocation.getArgument(0);
             responses.add(rs);

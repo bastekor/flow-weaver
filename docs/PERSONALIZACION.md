@@ -71,7 +71,7 @@ Los marcadores ` - Flow Weaver Result(...)` y ` - Flow Weaver Errors(...)` son f
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `id` (`request_id`) | `String` | Identificador único del log. |
+| `id` (`fw_request_id`) | `String` | Identificador único del log. |
 | `group` | `String` | Grupo del flujo. |
 | `code` | `String` | Código del flujo. |
 | `description` | `String` | Descripción resuelta. |
@@ -109,7 +109,7 @@ Los marcadores ` - Flow Weaver Result(...)` y ` - Flow Weaver Errors(...)` son f
 
 | Origen | Regla de formación | Ejemplo de key final |
 |---|---|---|
-| Campos del `RequestDTO` y su herencia | Se usa el valor de `@JsonProperty`; por contrato actual es snake_case. | `request_id`, `app_name`, `data_in_out` |
+| Campos del `RequestDTO` y su herencia | Se usa el valor de `@JsonProperty`; por contrato actual es snake_case. | `fw_request_id`, `app_name`, `data_in_out` |
 | `@DataParam` en `dataIn` | Prefijo fijo `data_in_` + `key` literal. | `data_in_userId` |
 | `@DataParam` en `dataOut` | Prefijo fijo `data_out_` + `key` literal. | `data_out_userId` |
 | `@DataParam` en `dataInOut` | Prefijo fijo `data_in_out_` + `key` literal. | `data_in_out_userId` |

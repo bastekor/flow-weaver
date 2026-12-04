@@ -21,8 +21,9 @@ Un ejemplo listo para copiar se encuentra en [`docs/application.example.yml`](./
   - [5.1 Propiedades del frame](#51-propiedades-del-frame)
   - [5.2 Salida DUAL_LINE](#52-salida-dual_line)
   - [5.3 Salida SINGLE_LINE](#53-salida-single_line)
-  - [5.4 Ejemplos de exclusión y errores](#54-ejemplos-de-exclusión-y-errores)
-  - [5.5 Exclusión por grupo de datos](#55-exclusión-por-grupo-de-datos)
+  - [5.4 Salida LOG_FMT](#54-salida-log_fmt)
+  - [5.5 Ejemplos de exclusión y errores](#55-ejemplos-de-exclusión-y-errores)
+  - [5.6 Exclusión por grupo de datos](#56-exclusión-por-grupo-de-datos)
 - [6. Equivalencia con `application.properties`](#6-equivalencia-con-applicationproperties)
 
 ---
@@ -342,9 +343,9 @@ Configura cómo se imprime el log de resultado que genera la librería (`FrameFo
 
 | Propiedad | Tipo | Default | Descripción |
 |---|---|---|---|
-| `output-mode` | `OutputMode` | `DUAL_LINE` | `DUAL_LINE` o `SINGLE_LINE`. |
-| `entry-separator` | `String` | `\|` | Separador entre campos. |
-| `pair-separator` | `String` | `=` | Separador clave/valor (solo en `SINGLE_LINE`). |
+| `output-mode` | `OutputMode` | `DUAL_LINE` | `DUAL_LINE`, `SINGLE_LINE` o `LOG_FMT`. |
+| `entry-separator` | `String` | `\|` | Separador entre campos (`DUAL_LINE` y `SINGLE_LINE`). Se ignora en `LOG_FMT`. |
+| `pair-separator` | `String` | `=` | Separador clave/valor (solo en `SINGLE_LINE`). Se ignora en `LOG_FMT`. |
 | `skip-nulls` | `boolean` | `false` | Omite campos con valor `null`. No afecta vacíos ni espacios. |
 | `skip-blanks` | `boolean` | `false` | Omite valores vacíos o de solo espacios. Conserva los `null`; para quitarlos usa `skip-nulls` o `skip-nulls-and-blanks`. |
 | `skip-nulls-and-blanks` | `boolean` | `false` | Omite `null`, vacíos y solo espacios en una sola pasada. Si está activo, tiene precedencia sobre `skip-nulls` y `skip-blanks`. |
@@ -352,7 +353,7 @@ Configura cómo se imprime el log de resultado que genera la librería (`FrameFo
 | `exclude-data-in-keys` | `List<String>` | `[]` | Sufijos de `dataIn` a excluir. La librería antepone `data_in_` a cada entrada. |
 | `exclude-data-out-keys` | `List<String>` | `[]` | Sufijos de `dataOut` a excluir. La librería antepone `data_out_` a cada entrada. |
 | `exclude-data-in-out-keys` | `List<String>` | `[]` | Sufijos de `dataInOut` a excluir. La librería antepone `data_in_out_` a cada entrada. |
-| `show-errors` | `boolean` | `false` | Muestra la sección de errores de resolución (fallback). |
+| `show-errors` | `boolean` | `false` | Muestra los errores de resolución: sección de errores en `DUAL_LINE`/`SINGLE_LINE`, líneas de error en `LOG_FMT`. |
 
 ```yaml
 flow-weaver:
@@ -399,7 +400,7 @@ Los valores de la tabla son los **defaults**; todas las propiedades son modifica
 Las claves en una línea y los valores en la siguiente, separados por `entry-separator`:
 
 ```
-request_id|group|code|description|status|result|mode
+fw_request_id|group|code|description|status|result|mode
 abc-123|PAYMENTS|EXECUTE-PAYMENT|Pago|SOURCE_SUCCESS|OK|STATIC
 ```
 
@@ -408,7 +409,7 @@ abc-123|PAYMENTS|EXECUTE-PAYMENT|Pago|SOURCE_SUCCESS|OK|STATIC
 Pares `clave=valor` separados por `entry-separator`:
 
 ```
-request_id=abc-123|group=PAYMENTS|code=EXECUTE-PAYMENT|status=SOURCE_SUCCESS
+fw_request_id=abc-123|group=PAYMENTS|code=EXECUTE-PAYMENT|status=SOURCE_SUCCESS
 ```
 
 Configuración que produce esa salida:
@@ -431,7 +432,35 @@ flow-weaver.frame.pair-separator==
 
 > En `SINGLE_LINE`, `entry-separator` y `pair-separator` **deben ser distintos**. Si son iguales, `FrameFormatter` lanza `FlowWeaverException` con estatus `INTERNAL_ERROR` y mensaje `entrySeparator ('...') and pairSeparator ('...') must differ`. `FlowWeaverAspectService` captura esa excepción, registra el error y aplica una **autocorrección**: restituye `output-mode: DUAL_LINE`, `entry-separator: "|"` y `pair-separator: "="`, emite un `WARN` y vuelve a intentar la entrega con la configuración corregida. El flujo de negocio no se rompe.
 
-### 5.4 Ejemplos de exclusión y errores
+### 5.4 Salida LOG_FMT
+
+Pares `clave=valor` separados por un espacio, sin banner y sin `entry-separator` ni `pair-separator`:
+
+```yaml
+flow-weaver:
+  frame:
+    output-mode: LOG_FMT
+    show-errors: true
+```
+
+```properties
+flow-weaver.frame.output-mode=LOG_FMT
+flow-weaver.frame.show-errors=true
+```
+
+```text
+msg="flow-weaver result" fw_request_id=abc-123 process_status=INTERNAL_SUCCESS method_duration=4ms description="Pago procesado"
+msg="flow-weaver error" key=data_in_amount message="No se encontró la ruta response.amount" suggestion_0="Verifica la ruta en @DataParam"
+```
+
+- Se emite **una línea por evento**: 1 línea de resultado y, con `show-errors=true`, 1 línea por resolución fallida. Cada línea se registra con `log.info` independiente.
+- `msg="flow-weaver result"` y `msg="flow-weaver error"` son fijos.
+- Los pares del frame van después de `msg` en el orden que tenga el mapa (no hay ordenamiento).
+- En las líneas de error se incluyen `key`, `message` y `suggestion_N` solo cuando hay sugerencias.
+- Los filtros (`excluded-keys`, listas por grupo y `skip-*`) se aplican igual que en los otros modos; lo que queda del frame es lo que se formatea.
+- Llaves y valores `null`, vacíos o de solo espacios se dejan explícitos y entre comillas: `"null"=v`, `key=""`, `key=" "`. Los valores con espacios, `"`, `\` o `=` también se citan y se escapan.
+
+### 5.5 Ejemplos de exclusión y errores
 
 - **`excluded-keys`**: si agregas, por ejemplo, `host_name` e `ip_address`, esos campos no se muestran en el frame. La comparación es **exacta, sensible a mayúsculas** y se hace contra la key final ya aplanada. No hay normalización ni inferencia de prefijos.
 
@@ -439,7 +468,7 @@ flow-weaver.frame.pair-separator==
 
   | Origen | Key final | Filtro correcto |
   |---|---|---|
-  | Campo del `RequestDTO` con `@JsonProperty("request_id")` | `request_id` | `request_id` |
+  | Campo del `RequestDTO` con `@JsonProperty("fw_request_id")` | `fw_request_id` | `fw_request_id` |
   | `@DataParam(key = "userId")` en `data-out` | `data_out_userId` | `data_out_userId` |
   | `@DataParam(key = "userId")` en `data-in-out` | `data_in_out_userId` | `data_in_out_userId` |
   | POJO externo procesado con `FrameExtractor`, campo `customerId` sin `@JsonProperty` | `customerId` | `customerId` |
@@ -470,10 +499,10 @@ flow-weaver.frame.pair-separator==
 
   **Importante:** `excluded-keys` filtra solo el frame (`fields`). No filtra `requestDTO.getResolutions()`, así que una key excluida puede seguir apareciendo en la sección de errores si su resolución falló y `show-errors=true`.
 
-  Para keys dinámicas de `dataIn`, `dataOut` y `dataInOut`, usa las listas por grupo de la sección 5.5.
+  Para keys dinámicas de `dataIn`, `dataOut` y `dataInOut`, usa las listas por grupo de la sección 5.6.
 - **`show-errors`**: al activarlo, si alguna expresión no se resolvió (cayó en fallback), se agrega una sección de errores bajo el frame mostrando la clave, el mensaje y las sugerencias de cada resolución fallida. El fallback del handler (`flow-weaver.behavior.print-fallback`) es independiente: fuerza `show-errors=true` con su propio `FlowWeaverFrameProperties` y no toma los valores de este nodo.
 
-### 5.5 Exclusión por grupo de datos
+### 5.6 Exclusión por grupo de datos
 
 `excluded-keys` sirve para claves exactas, pero las datas son dinámicas: cada `@DataParam` produce una key distinta. Para eso existen tres listas que se aplican por grupo:
 

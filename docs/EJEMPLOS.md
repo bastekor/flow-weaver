@@ -274,7 +274,7 @@ Eso excluye `data_in_amount`, `data_out_clientId` y `data_in_out_currency`. No t
 `DUAL_LINE` (default): claves en una línea y valores en la siguiente, separados por `entry-separator`.
 
 ```
-request_id|group|code|description|status|result|mode
+fw_request_id|group|code|description|status|result|mode
 abc-123|PAYMENTS|EXECUTE-PAYMENT|Pago|SOURCE_SUCCESS|OK|STATIC
 ```
 
@@ -295,7 +295,7 @@ flow-weaver.frame.pair-separator==
 ```
 
 ```
-request_id=abc-123|group=PAYMENTS|code=EXECUTE-PAYMENT|status=SOURCE_SUCCESS
+fw_request_id=abc-123|group=PAYMENTS|code=EXECUTE-PAYMENT|status=SOURCE_SUCCESS
 ```
 
 Si `entry-separator` y `pair-separator` son iguales en `SINGLE_LINE`, se lanza `FlowWeaverException` con estatus `INTERNAL_ERROR`; el servicio lo captura, avisa con un `WARN` y restituye `DUAL_LINE` con `|` y `=`. En `DUAL_LINE`, `pair-separator` se ignora.

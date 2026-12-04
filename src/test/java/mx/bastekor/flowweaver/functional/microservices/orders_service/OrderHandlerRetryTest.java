@@ -15,7 +15,7 @@ import mx.bastekor.flowweaver.functional.support.SafeListAppender;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.handler.LoggingFlowWeaverResultHandler;
 import mx.bastekor.flowweaver.service.FlowWeaverAspectService;
-import mx.bastekor.flowweaver.util.FrameFormatter;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +63,7 @@ class OrderHandlerRetryTest {
     private FlowWeaverBehaviorProperties behaviorProperties;
 
     @Autowired
-    private FrameFormatter frameFormatter;
+    private FlowWeaverTemplateResolver templateResolver;
 
     private final List<FlowWeaverResponse> captured = new CopyOnWriteArrayList<>();
     private final AtomicInteger attempts = new AtomicInteger();
@@ -85,7 +85,7 @@ class OrderHandlerRetryTest {
         frameProperties.setPairSeparator(":");
         behaviorProperties.setPrintFallback(true);
 
-        delegate = new LoggingFlowWeaverResultHandler(frameProperties, frameFormatter);
+        delegate = new LoggingFlowWeaverResultHandler(frameProperties, templateResolver);
         latch = new CountDownLatch(1);
 
         logger = (Logger) LoggerFactory.getLogger(FlowWeaverAspectService.class);

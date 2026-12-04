@@ -3,6 +3,8 @@ package mx.bastekor.flowweaver.util;
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverFrameProperties;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
+import mx.bastekor.flowweaver.resolver.ResolutionError;
+import mx.bastekor.flowweaver.resolver.ResolutionResult;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -13,24 +15,138 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
-import static org.apache.commons.lang3.StringUtils.EMPTY;
+import static org.apache.commons.lang3.StringUtils.LF;
+import static org.springframework.util.CollectionUtils.isEmpty;
 
 @Slf4j
 @Component
 public class FrameFormatter {
 
+    private static final String RESULT_MSG = "msg=\"flow-weaver result\"";
+    private static final String ERROR_MSG = "msg=\"flow-weaver error\"";
+
     public String format(Map<String, Object> fields, FlowWeaverFrameProperties properties) {
-        List<Map.Entry<String, Object>> entries = new ArrayList<>(fields.entrySet());
+        return switch (properties.getOutputMode()) {
+            case DUAL_LINE -> this.formatDualLine(fields, properties);
+            case SINGLE_LINE -> this.formatSingleLine(fields, properties);
+            case LOG_FMT -> String.join(LF, this.formatLogFmt(fields, null, properties));
+        };
+    }
+
+    public String formatSingleLine(Map<String, Object> fields, FlowWeaverFrameProperties properties) {
+        List<Map.Entry<String, Object>> entries = this.prepareEntries(fields, properties);
+
+        if (properties.getEntrySeparator().equals(properties.getPairSeparator())) {
+            throw new FlowWeaverException(
+                    "entrySeparator ('" + properties.getEntrySeparator()
+                            + "') and pairSeparator ('" + properties.getPairSeparator()
+                            + "') must differ",
+                    INTERNAL_ERROR, true);
+        }
+        return entries.stream()
+                .map(e -> e.getKey() + properties.getPairSeparator() + this.valueToString(e.getValue()))
+                .collect(Collectors.joining(properties.getEntrySeparator()));
+    }
+
+    public String formatDualLine(Map<String, Object> fields, FlowWeaverFrameProperties properties) {
+        List<Map.Entry<String, Object>> entries = this.prepareEntries(fields, properties);
+
+        String keys = entries.stream()
+                .map(e -> String.valueOf(e.getKey()))
+                .collect(Collectors.joining(properties.getEntrySeparator()));
+        String values = entries.stream()
+                .map(e -> this.valueToString(e.getValue()))
+                .collect(Collectors.joining(properties.getEntrySeparator()));
+        return keys + LF + values;
+    }
+
+    public List<String> formatLogFmt(Map<String, Object> fields,
+                                     Map<String, ResolutionResult> resolutions,
+                                     FlowWeaverFrameProperties properties) {
+        List<Map.Entry<String, Object>> entries = this.prepareEntries(fields, properties);
+        List<String> lines = new ArrayList<>();
+
+        StringBuilder result = new StringBuilder(RESULT_MSG);
+        this.appendPairs(result, entries);
+        lines.add(result.toString());
+
+        if (properties.isShowErrors() && !isEmpty(resolutions)) {
+            resolutions.forEach((key, value) -> {
+                if (value == null || value.getError() == null) return;
+
+                final ResolutionError error = value.getError();
+                StringBuilder line = new StringBuilder(ERROR_MSG);
+                this.appendField(line, key, "key");
+                this.appendField(line, error.getMessage(), "message");
+
+                List<String> suggestions = error.getSuggestions();
+                if (suggestions != null) {
+                    for (int i = 0; i < suggestions.size(); i++) {
+                        this.appendField(line, suggestions.get(i), "suggestion_" + i);
+                    }
+                }
+                lines.add(line.toString());
+            });
+        }
+        return lines;
+    }
+
+    private void appendPairs(StringBuilder sb, List<Map.Entry<String, Object>> entries) {
+        entries.forEach(entry -> this.appendField(sb, entry.getValue(), entry.getKey()));
+    }
+
+    private void appendField(StringBuilder sb, Object value, Object key) {
+        sb.append(' ').append(this.formatToken(key)).append('=').append(this.formatToken(value));
+    }
+
+    /**
+     * Representa llaves y valores en logfmt. {@code null}, vacío y solo
+     * espacios se dejan explícitos y entre comillas para poder distinguirlos.
+     */
+    private String formatToken(Object value) {
+        if (value == null) return "\"null\"";
+
+        String text = String.valueOf(value);
+        if (text.isEmpty()) return "\"\"";
+        if (text.isBlank()) return this.quote(text);
+        if (this.needsQuoting(text)) return this.quote(text);
+        return text;
+    }
+
+    private boolean needsQuoting(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isWhitespace(c) || c == '"' || c == '\\' || c == '=') return true;
+        }
+        return false;
+    }
+
+    private String quote(String text) {
+        StringBuilder sb = new StringBuilder(text.length() + 2).append('"');
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> sb.append(c);
+            }
+        }
+        return sb.append('"').toString();
+    }
+
+    private List<Map.Entry<String, Object>> prepareEntries(Map<String, Object> fields, FlowWeaverFrameProperties properties) {
+
+        List<Map.Entry<String, Object>> entries = fields == null
+                ? new ArrayList<>()
+                : new ArrayList<>(fields.entrySet());
 
         entries = this.filterExcluded(entries, properties);
         entries = this.filterNullsAndBlanks(entries, properties);
-
-        if (properties.getOutputMode() == DUAL_LINE) {
-            return this.formatDualLine(entries, properties);
-        }
-        return this.formatSingleLine(entries, properties);
+        return entries;
     }
 
     private List<Map.Entry<String, Object>> filterExcluded(
@@ -99,32 +215,8 @@ public class FrameFormatter {
                 .toList();
     }
 
-    private String formatSingleLine(List<Map.Entry<String, Object>> entries, FlowWeaverFrameProperties properties) {
-        // Revisar el escenario en donde sean el mismo valor y revisar la excepción a retornar
-        if (properties.getEntrySeparator().equals(properties.getPairSeparator())) {
-            throw new FlowWeaverException(
-                    "entrySeparator ('" + properties.getEntrySeparator()
-                            + "') and pairSeparator ('" + properties.getPairSeparator()
-                            + "') must differ",
-                    INTERNAL_ERROR, true);
-        }
-        return entries.stream()
-                .map(e -> e.getKey() + properties.getPairSeparator() + this.valueToString(e.getValue()))
-                .collect(Collectors.joining(properties.getEntrySeparator()));
-    }
-
-    private String formatDualLine(List<Map.Entry<String, Object>> entries, FlowWeaverFrameProperties properties) {
-        String keys = entries.stream()
-                .map(Map.Entry::getKey)
-                .collect(Collectors.joining(properties.getEntrySeparator()));
-        String values = entries.stream()
-                .map(e -> this.valueToString(e.getValue()))
-                .collect(Collectors.joining(properties.getEntrySeparator()));
-        return keys + "\n" + values;
-    }
-
     private String valueToString(Object value) {
-        if (value == null) return EMPTY;
+        if (value == null) return null;
         return String.valueOf(value);
     }
 }

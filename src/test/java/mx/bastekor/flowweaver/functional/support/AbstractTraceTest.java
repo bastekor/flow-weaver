@@ -5,7 +5,7 @@ import mx.bastekor.flowweaver.context.FlowWeaverContext;
 import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.handler.LoggingFlowWeaverResultHandler;
-import mx.bastekor.flowweaver.util.FrameFormatter;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +33,7 @@ public abstract class AbstractTraceTest {
     protected FlowWeaverFrameProperties frameProperties;
 
     @Autowired
-    protected FrameFormatter frameFormatter;
+    protected FlowWeaverTemplateResolver templateResolver;
 
     protected final List<FlowWeaverResponse> responses = new CopyOnWriteArrayList<>();
     protected final List<String> threads = new CopyOnWriteArrayList<>();
@@ -46,7 +46,7 @@ public abstract class AbstractTraceTest {
         responses.clear();
         threads.clear();
         Mockito.reset(handler);
-        delegate = new LoggingFlowWeaverResultHandler(frameProperties, frameFormatter);
+        delegate = new LoggingFlowWeaverResultHandler(frameProperties, templateResolver);
         doAnswer(invocation -> {
             FlowWeaverResponse rs = invocation.getArgument(0);
             responses.add(rs);

@@ -10,6 +10,7 @@ import mx.bastekor.flowweaver.enums.OutputMode;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.resolver.ResolutionError;
 import mx.bastekor.flowweaver.resolver.ResolutionResult;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import mx.bastekor.flowweaver.util.FrameFormatter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -26,12 +28,15 @@ import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.METHOD_DURATIO
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class LoggingFlowWeaverResultHandlerTest {
@@ -59,10 +64,10 @@ class LoggingFlowWeaverResultHandlerTest {
         properties.setOutputMode(OutputMode.SINGLE_LINE);
         properties.setEntrySeparator("|");
         properties.setPairSeparator("|");
-        FrameFormatter formatter = mock(FrameFormatter.class);
-        when(formatter.format(anyMap(), same(properties)))
+        FlowWeaverTemplateResolver resolver = mock(FlowWeaverTemplateResolver.class);
+        when(resolver.resolve(anyString(), anyMap(), any(), same(properties)))
                 .thenThrow(new FlowWeaverException("entrySeparator ('|') and pairSeparator ('|') must differ", INTERNAL_ERROR, true));
-        LoggingFlowWeaverResultHandler handler = new LoggingFlowWeaverResultHandler(properties, formatter);
+        LoggingFlowWeaverResultHandler handler = new LoggingFlowWeaverResultHandler(properties, resolver);
 
         assertThrows(FlowWeaverException.class, () -> handler.handle(response(Map.of())));
 
@@ -72,11 +77,11 @@ class LoggingFlowWeaverResultHandlerTest {
     }
 
     @Test
-    void passesThroughFieldsAlreadyResolvedByTheService() {
+    void passesThroughFieldsAndResolutionsToResolver() {
         FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
-        FrameFormatter formatter = mock(FrameFormatter.class);
-        when(formatter.format(anyMap(), same(properties))).thenReturn("frame");
-        LoggingFlowWeaverResultHandler handler = new LoggingFlowWeaverResultHandler(properties, formatter);
+        FlowWeaverTemplateResolver resolver = mock(FlowWeaverTemplateResolver.class);
+        when(resolver.resolve(anyString(), anyMap(), any(), same(properties))).thenReturn(List.of("frame"));
+        LoggingFlowWeaverResultHandler handler = new LoggingFlowWeaverResultHandler(properties, resolver);
         FlowWeaverResponse response = response(Map.of());
         Map<String, Object> fields = new HashMap<>();
         fields.put(METHOD_DURATION, "10ms");
@@ -87,30 +92,75 @@ class LoggingFlowWeaverResultHandlerTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> fieldsCaptor = ArgumentCaptor.forClass(Map.class);
-        org.mockito.Mockito.verify(formatter).format(fieldsCaptor.capture(), same(properties));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, ResolutionResult>> resolutionsCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(resolver).resolve(eq("ID|GROUP|CODE"), fieldsCaptor.capture(), resolutionsCaptor.capture(), same(properties));
         assertEquals("10ms", fieldsCaptor.getValue().get(METHOD_DURATION));
         assertEquals("5ms", fieldsCaptor.getValue().get(MAPPED_DURATION));
+        assertEquals(Map.of(), resolutionsCaptor.getValue());
     }
 
     @Test
-    void showErrorsControlsTheErrorSection() {
+    void logsOneEventPerResolvedLine() {
         FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
-        FrameFormatter formatter = mock(FrameFormatter.class);
-        when(formatter.format(anyMap(), same(properties))).thenReturn("frame");
-        LoggingFlowWeaverResultHandler handler = new LoggingFlowWeaverResultHandler(properties, formatter);
+        properties.setShowErrors(true);
+        FlowWeaverTemplateResolver resolver = mock(FlowWeaverTemplateResolver.class);
         Map<String, ResolutionResult> resolutions = Map.of(
                 "amount", new ResolutionResult(null, null, null, null, null, true, null, null,
                         new ResolutionError("no se pudo resolver", List.of("revisar request"))));
+        when(resolver.resolve(anyString(), anyMap(), same(resolutions), same(properties)))
+                .thenReturn(List.of("result line", "error line 1", "error line 2"));
+        LoggingFlowWeaverResultHandler handler = new LoggingFlowWeaverResultHandler(properties, resolver);
 
         handler.handle(response(resolutions));
-        assertFalse(loggedMessage().contains("Flow Weaver Errors"));
 
-        appender.list.clear();
+        assertEquals(List.of("result line", "error line 1", "error line 2"), loggedMessages());
+    }
+
+    @Test
+    void logsOneEventPerRealLogFmtLine() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
         properties.setShowErrors(true);
+        LoggingFlowWeaverResultHandler handler =
+                new LoggingFlowWeaverResultHandler(properties, new FlowWeaverTemplateResolver(new FrameFormatter()));
+        Map<String, ResolutionResult> resolutions = new LinkedHashMap<>();
+        resolutions.put("amount", resolution("no se pudo resolver", List.of("revisar request")));
+        resolutions.put("clientId", resolution("cliente inválido", List.of()));
+        FlowWeaverResponse response = response(resolutions);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("fw_request_id", "abc-123");
+        response.setFields(fields);
 
-        handler.handle(response(resolutions));
-        assertTrue(loggedMessage().contains(" - Flow Weaver Errors(ID|GROUP|CODE)"));
-        assertTrue(loggedMessage().contains("message=no se pudo resolver"));
+        handler.handle(response);
+
+        assertEquals(List.of(
+                "msg=\"flow-weaver result\" fw_request_id=abc-123",
+                "msg=\"flow-weaver error\" key=amount message=\"no se pudo resolver\" suggestion_0=\"revisar request\"",
+                "msg=\"flow-weaver error\" key=clientId message=\"cliente inválido\""), loggedMessages());
+        assertTrue(loggedMessages().stream().noneMatch(message -> message.contains("\n")));
+    }
+
+    @Test
+    void logsOnlyTheResultLineForRealLogFmtWithoutErrors() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+        properties.setShowErrors(true);
+        LoggingFlowWeaverResultHandler handler =
+                new LoggingFlowWeaverResultHandler(properties, new FlowWeaverTemplateResolver(new FrameFormatter()));
+        FlowWeaverResponse response = response(Map.of());
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("fw_request_id", "abc-123");
+        response.setFields(fields);
+
+        handler.handle(response);
+
+        assertEquals(List.of("msg=\"flow-weaver result\" fw_request_id=abc-123"), loggedMessages());
+    }
+
+    private static ResolutionResult resolution(String message, List<String> suggestions) {
+        return new ResolutionResult(null, null, null, null, null, true, null, null,
+                new ResolutionError(message, suggestions));
     }
 
     private static FlowWeaverResponse response(Map<String, ResolutionResult> resolutions) {
@@ -126,12 +176,11 @@ class LoggingFlowWeaverResultHandlerTest {
         return response;
     }
 
-    private String loggedMessage() {
+    private List<String> loggedMessages() {
         String currentThread = Thread.currentThread().getName();
-        List<ILoggingEvent> events = appender.list.stream()
+        return appender.list.stream()
                 .filter(event -> currentThread.equals(event.getThreadName()))
+                .map(ILoggingEvent::getFormattedMessage)
                 .toList();
-        assertTrue(!events.isEmpty(), "No se capturó ningún log en el hilo actual");
-        return events.get(events.size() - 1).getFormattedMessage();
     }
 }

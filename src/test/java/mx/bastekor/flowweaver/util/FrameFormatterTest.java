@@ -6,6 +6,8 @@ import ch.qos.logback.core.read.ListAppender;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverFrameProperties;
 import mx.bastekor.flowweaver.enums.OutputMode;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
+import mx.bastekor.flowweaver.resolver.ResolutionError;
+import mx.bastekor.flowweaver.resolver.ResolutionResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -108,7 +110,7 @@ class FrameFormatterTest {
         fields.put("c", "   ");
         fields.put("d", "2");
 
-        assertEquals("a|b|d\n1||2", formatter.format(fields, properties));
+        assertEquals("a|b|d\n1|null|2", formatter.format(fields, properties));
     }
 
     @Test
@@ -135,9 +137,9 @@ class FrameFormatterTest {
         fields.put("data_in_userId", "in");
         fields.put("data_out_userId", "out");
         fields.put("data_in_out_userId", "inOut");
-        fields.put("request_id", "id");
+        fields.put("fw_request_id", "id");
 
-        assertEquals("request_id\nid", formatter.format(fields, properties));
+        assertEquals("fw_request_id\nid", formatter.format(fields, properties));
     }
 
     @Test
@@ -204,6 +206,127 @@ class FrameFormatterTest {
         assertEquals(4, appender.list.size());
         assertEquals(2, countOf(messageFor("missing1")));
         assertEquals(2, countOf(messageFor("missing2")));
+    }
+
+    @Test
+    void formatsLogFmtResultLine() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+
+        assertEquals(
+                List.of("msg=\"flow-weaver result\" fw_request_id=abc-123 description=\"Pago procesado\""),
+                formatter.formatLogFmt(
+                        fieldsOf("fw_request_id", "abc-123", "description", "Pago procesado"),
+                        Map.of(),
+                        properties));
+    }
+
+    @Test
+    void formatsLogFmtOneLinePerError() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+        properties.setShowErrors(true);
+        Map<String, ResolutionResult> resolutions = Map.of(
+                "amount", new ResolutionResult(null, null, null, null, null, true, null, null,
+                        new ResolutionError("no se pudo resolver", List.of("revisar request", "revisar expresión"))),
+                "clientId", new ResolutionResult());
+
+        List<String> lines = formatter.formatLogFmt(fieldsOf("fw_request_id", "abc-123"), resolutions, properties);
+
+        assertEquals(2, lines.size());
+        assertEquals("msg=\"flow-weaver result\" fw_request_id=abc-123", lines.get(0));
+        assertEquals("msg=\"flow-weaver error\" key=amount message=\"no se pudo resolver\""
+                + " suggestion_0=\"revisar request\" suggestion_1=\"revisar expresión\"", lines.get(1));
+    }
+
+    @Test
+    void formatsLogFmtNullBlankAndQuotedTokens() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(null, "v");
+        fields.put("blank", " ");
+        fields.put("nullValue", null);
+        fields.put("empty", "");
+        fields.put("equals", "a=b");
+
+        assertEquals(List.of("msg=\"flow-weaver result\" \"null\"=v blank=\" \" nullValue=\"null\" empty=\"\" equals=\"a=b\""),
+                formatter.formatLogFmt(fields, Map.of(), properties));
+    }
+
+    @Test
+    void formatsLogFmtOneLinePerFailedResolution() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+        properties.setShowErrors(true);
+        Map<String, ResolutionResult> resolutions = new LinkedHashMap<>();
+        resolutions.put("first", resolution("uno", List.of("sugerencia")));
+        resolutions.put("second", resolution("dos", List.of()));
+        resolutions.put("third", resolution(null, null));
+        resolutions.put("ok", new ResolutionResult());
+
+        List<String> lines = formatter.formatLogFmt(fieldsOf("fw_request_id", "abc-123"), resolutions, properties);
+
+        assertEquals(4, lines.size());
+        assertEquals("msg=\"flow-weaver result\" fw_request_id=abc-123", lines.get(0));
+        assertEquals("msg=\"flow-weaver error\" key=first message=uno suggestion_0=sugerencia", lines.get(1));
+        assertEquals("msg=\"flow-weaver error\" key=second message=dos", lines.get(2));
+        assertEquals("msg=\"flow-weaver error\" key=third message=\"null\"", lines.get(3));
+    }
+
+    @Test
+    void omitsLogFmtErrorLinesWhenShowErrorsIsDisabled() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+        properties.setShowErrors(false);
+        Map<String, ResolutionResult> resolutions = Map.of(
+                "amount", resolution("no se pudo resolver", List.of("revisar")));
+
+        assertEquals(
+                List.of("msg=\"flow-weaver result\" fw_request_id=abc-123"),
+                formatter.formatLogFmt(fieldsOf("fw_request_id", "abc-123"), resolutions, properties));
+    }
+
+    @Test
+    void logFmtIgnoresSeparatorsAndAppliesFrameFilters() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+        properties.setEntrySeparator("|");
+        properties.setPairSeparator("|");
+        properties.setExcludedKeys(List.of("secret"));
+        properties.setSkipNulls(true);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("secret", "no debe aparecer");
+        fields.put("nullValue", null);
+        fields.put("kept", "visible");
+
+        assertEquals(
+                List.of("msg=\"flow-weaver result\" kept=visible"),
+                formatter.formatLogFmt(fields, Map.of(), properties));
+    }
+
+    @Test
+    void escapesSpecialCharactersInLogFmt() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+
+        assertEquals(
+                List.of("msg=\"flow-weaver result\" text=\"say \\\"hi\\\"\\\\ok\\nbye\""),
+                formatter.formatLogFmt(fieldsOf("text", "say \"hi\"\\ok\nbye"), Map.of(), properties));
+    }
+
+    @Test
+    void formatsLogFmtWithEmptyFrameAsOnlyTheResultMarker() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.LOG_FMT);
+
+        assertEquals(List.of("msg=\"flow-weaver result\""),
+                formatter.formatLogFmt(null, null, properties));
+    }
+
+    private static ResolutionResult resolution(String message, List<String> suggestions) {
+        return new ResolutionResult(null, null, null, null, null, true, null, null,
+                new ResolutionError(message, suggestions));
     }
 
     private static Map<String, Object> fieldsOf(String keyA, Object valueA, String keyB, Object valueB) {

@@ -5,14 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverFrameProperties;
 import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
-import mx.bastekor.flowweaver.util.FrameFormatter;
-import mx.bastekor.flowweaver.util.Util;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
-
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
-import static mx.bastekor.flowweaver.util.Util.printFormatOfTheResult;
 
 @Slf4j
 @Component
@@ -20,33 +16,23 @@ import static mx.bastekor.flowweaver.util.Util.printFormatOfTheResult;
 public class LoggingFlowWeaverResultHandler implements FlowWeaverResultHandler {
 
     private final FlowWeaverFrameProperties frameProperties;
-    private final FrameFormatter frameFormatter;
+    private final FlowWeaverTemplateResolver templateResolver;
 
     @Override
     public void handle(final FlowWeaverResponse rs) throws FlowWeaverException {
-
         final String key = "%s|%s|%s".formatted(rs.getRequestDTO().getId(), rs.getRequestDTO().getGroup(), rs.getRequestDTO().getCode());
-        final String frame = this.getFrame(rs.getFields());
-        log.info(printFormatOfTheResult(key, frame, frameProperties.isShowErrors(), rs.getRequestDTO().getResolutions()));
-    }
-
-    /**
-     * Método encargado de realizar el 'aplanado' de datos obtenidos durante el proceso de ejecución
-     *
-     * @param fields Mapa Objetos procesados en ejecución
-     * @return Cadena de texto formateada con valores de {@code FlowWeaverFrameProperties}
-     * @throws FlowWeaverException Error a lanzar únicamente si se asigna el mismo valor a los separadores en la
-     *                             configuración 'flow-weaver.frame.<b>[entry-separator | pair-separator]</b>'
-     *                             cuándo 'flow-weaver.frame.output-mode' sea <b>SINGLE_LINE</b>.
-     */
-    private String getFrame(final Map<String, Object> fields) throws FlowWeaverException {
         try {
-            return frameFormatter.format(fields, frameProperties);
+            this.templateResolver.resolve(
+                    key,
+                    rs.getFields(),
+                    rs.getRequestDTO().getResolutions(),
+                    this.frameProperties)
+                    .forEach(log::info);
         } catch (FlowWeaverException e) {
             // Retorno a valores por default, intento solventado manualmente...
-            frameProperties.setOutputMode(DUAL_LINE);
-            frameProperties.setEntrySeparator("|");
-            frameProperties.setPairSeparator("=");
+            this.frameProperties.setOutputMode(DUAL_LINE);
+            this.frameProperties.setEntrySeparator("|");
+            this.frameProperties.setPairSeparator("=");
             throw e;
         }
     }

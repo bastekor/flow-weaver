@@ -13,8 +13,8 @@ import mx.bastekor.flowweaver.enums.StatusEnum;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.mapper.RequestDTOMapper;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import mx.bastekor.flowweaver.util.FrameExtractor;
-import mx.bastekor.flowweaver.util.FrameFormatter;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -34,7 +34,6 @@ import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_SUCCESS;
 import static mx.bastekor.flowweaver.mapper.SafeSnapshotMapper.toMethodSnapshot;
 import static mx.bastekor.flowweaver.util.Util.getDuration;
-import static mx.bastekor.flowweaver.util.Util.printFormatOfTheResult;
 import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 
 
@@ -45,11 +44,11 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
 
     private static final String ERROR_MESSAGE = "Error '{}' no manejado, message={}";
 
-    private final FrameFormatter frameFormatter;
     private final FrameExtractor frameExtractor;
     private final RequestDTOMapper requestDTOMapper;
+    private final FlowWeaverTemplateResolver templateResolver;
     private final FlowWeaverBehaviorProperties behaviorProperties;
-    private final FlowWeaverResultHandler flowWeaverResultHandler;
+    private final FlowWeaverResultHandler resultHandler;
 
     @Override
     @Async("flowWeaverExecutor")
@@ -76,7 +75,7 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
             rs.setMappedDuration(getDuration(start, Instant.now())); // Duración del mapeo de datos interno...
             rs.getFields().put(MAPPED_DURATION, rs.getMappedDuration());
             try {
-                flowWeaverResultHandler.handle(rs);
+                resultHandler.handle(rs);
                 bool = false;
             } catch (FlowWeaverException e) {
                 log.warn("Intento '{}' fallido; status='{}', message={}", count, e.getStatus(), e.getMessage());
@@ -195,10 +194,9 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
         if (behaviorProperties.isPrintFallback()) {
             final FlowWeaverFrameProperties framePropertiesDefault = new FlowWeaverFrameProperties();
             framePropertiesDefault.setShowErrors(true);
-            // Aquí ya no se da la exception por mismo valor en los separadores
-            final String frame = frameFormatter.format(rs.getFields(), framePropertiesDefault);
             final String key = "%s|%s|%s".formatted(rs.getRequestDTO().getId(), rs.getRequestDTO().getGroup(), rs.getRequestDTO().getCode());
-            log.info(printFormatOfTheResult(key, frame, true, rs.getRequestDTO().getResolutions()));
+            this.templateResolver.resolve(key, rs.getFields(), rs.getRequestDTO().getResolutions(), framePropertiesDefault)
+                    .forEach(log::info);
         }
     }
 }
