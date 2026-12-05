@@ -22,8 +22,9 @@ Un ejemplo listo para copiar se encuentra en [`docs/application.example.yml`](./
   - [5.2 Salida DUAL_LINE](#52-salida-dual_line)
   - [5.3 Salida SINGLE_LINE](#53-salida-single_line)
   - [5.4 Salida LOG_FMT](#54-salida-log_fmt)
-  - [5.5 Ejemplos de exclusión y errores](#55-ejemplos-de-exclusión-y-errores)
-  - [5.6 Exclusión por grupo de datos](#56-exclusión-por-grupo-de-datos)
+  - [5.5 Salida ERROR_DIAG](#55-salida-error_diag)
+  - [5.6 Ejemplos de exclusión y errores](#56-ejemplos-de-exclusión-y-errores)
+  - [5.7 Exclusión por grupo de datos](#57-exclusión-por-grupo-de-datos)
 - [6. Equivalencia con `application.properties`](#6-equivalencia-con-applicationproperties)
 
 ---
@@ -343,9 +344,9 @@ Configura cómo se imprime el log de resultado que genera la librería (`FrameFo
 
 | Propiedad | Tipo | Default | Descripción |
 |---|---|---|---|
-| `output-mode` | `OutputMode` | `DUAL_LINE` | `DUAL_LINE`, `SINGLE_LINE` o `LOG_FMT`. |
-| `entry-separator` | `String` | `\|` | Separador entre campos (`DUAL_LINE` y `SINGLE_LINE`). Se ignora en `LOG_FMT`. |
-| `pair-separator` | `String` | `=` | Separador clave/valor (solo en `SINGLE_LINE`). Se ignora en `LOG_FMT`. |
+| `output-mode` | `OutputMode` | `DUAL_LINE` | `DUAL_LINE`, `SINGLE_LINE`, `LOG_FMT` o `ERROR_DIAG`. |
+| `entry-separator` | `String` | `\|` | Separador entre campos (`DUAL_LINE` y `SINGLE_LINE`). Se ignora en `LOG_FMT` y `ERROR_DIAG`. |
+| `pair-separator` | `String` | `=` | Separador clave/valor (solo en `SINGLE_LINE`). Se ignora en `LOG_FMT` y `ERROR_DIAG`. |
 | `skip-nulls` | `boolean` | `false` | Omite campos con valor `null`. No afecta vacíos ni espacios. |
 | `skip-blanks` | `boolean` | `false` | Omite valores vacíos o de solo espacios. Conserva los `null`; para quitarlos usa `skip-nulls` o `skip-nulls-and-blanks`. |
 | `skip-nulls-and-blanks` | `boolean` | `false` | Omite `null`, vacíos y solo espacios en una sola pasada. Si está activo, tiene precedencia sobre `skip-nulls` y `skip-blanks`. |
@@ -353,7 +354,7 @@ Configura cómo se imprime el log de resultado que genera la librería (`FrameFo
 | `exclude-data-in-keys` | `List<String>` | `[]` | Sufijos de `dataIn` a excluir. La librería antepone `data_in_` a cada entrada. |
 | `exclude-data-out-keys` | `List<String>` | `[]` | Sufijos de `dataOut` a excluir. La librería antepone `data_out_` a cada entrada. |
 | `exclude-data-in-out-keys` | `List<String>` | `[]` | Sufijos de `dataInOut` a excluir. La librería antepone `data_in_out_` a cada entrada. |
-| `show-errors` | `boolean` | `false` | Muestra los errores de resolución: sección de errores en `DUAL_LINE`/`SINGLE_LINE`, líneas de error en `LOG_FMT`. |
+| `show-errors` | `boolean` | `false` | Muestra los errores de resolución: sección de errores en `DUAL_LINE`/`SINGLE_LINE`, líneas de error en `LOG_FMT` y diagnóstico de solo errores en `ERROR_DIAG`. Sin la bandera, `ERROR_DIAG` lista todas las resoluciones. |
 
 ```yaml
 flow-weaver:
@@ -460,7 +461,63 @@ msg="flow-weaver error" key=data_in_amount message="No se encontró la ruta resp
 - Los filtros (`excluded-keys`, listas por grupo y `skip-*`) se aplican igual que en los otros modos; lo que queda del frame es lo que se formatea.
 - Llaves y valores `null`, vacíos o de solo espacios se dejan explícitos y entre comillas: `"null"=v`, `key=""`, `key=" "`. Los valores con espacios, `"`, `\` o `=` también se citan y se escapan.
 
-### 5.5 Ejemplos de exclusión y errores
+### 5.5 Salida ERROR_DIAG
+
+Un solo banner con la línea de resultado de `LOG_FMT` y el diagnóstico agrupado por entrada (`jsonReq`) y salida (`jsonRes`):
+
+```yaml
+flow-weaver:
+  frame:
+    output-mode: ERROR_DIAG
+    show-errors: true
+```
+
+```properties
+flow-weaver.frame.output-mode=ERROR_DIAG
+flow-weaver.frame.show-errors=true
+```
+
+```text
+##################################################
+ - Flow Weaver Result(ID|GROUP|CODE) [3]
+msg="flow-weaver result" fw_request_id=abc-123 group=PAYMENTS code=EXECUTE-PAYMENT process_status=INTERNAL_SUCCESS
+--------------------------------------------------
+ - Flow Weaver Errors(ID|GROUP|CODE) [2]
+snapshot(jsonReq): {"_fields":{"amount":10,"clientId":"C1"}}
+	 * [1] key=data_in_amount, fieldState=ABSENT
+		 rootScope=_fields
+		 expression=amount
+		 suggested=amount
+		 value=null
+		 fallback=true
+		 duration=1ms
+		 resolvedPath=amount
+		 # - error.message="No se encontró la ruta amount"
+		 # - error.suggestion_0="Verifica la ruta en @DataParam"
+snapshot(jsonRes): {"response":{"id":1}}
+	 * [2] key=result, fieldValue=1
+		 rootScope=null
+		 expression=response.id
+		 suggested=id
+		 value=1
+		 fallback=false
+		 duration=2ms
+		 resolvedPath=response.id
+		 # - error.message="Valor fuera de rango"
+##################################################
+```
+
+- La **línea de resultado** es idéntica a `LOG_FMT`: `msg="flow-weaver result"` seguido de los pares del frame. Los filtros (`excluded-keys`, listas por grupo y `skip-*`) se aplican solo a esa línea, nunca al listado de resoluciones.
+- `[N]` en `Flow Weaver Result(...)` es la cantidad de `fields` renderizados **después de filtros**. `[E]` en `Flow Weaver Errors(...)` es la cantidad de resoluciones con `error != null`.
+- Las resoluciones se agrupan por la raíz de la expresión: `response.*` y `exception.*` van a `snapshot(jsonRes)` (salida); cualquier otra expresión va a `snapshot(jsonReq)` (entrada).
+- El `snapshot` se imprime **una sola vez por grupo**. Los bloques se numeran de forma consecutiva entre ambos grupos y se ordenan por `key`.
+- Con `show-errors=true` y errores, se listan **solo las resoluciones con `error != null`** y cada bloque agrega `# - error.message` y `# - error.suggestion_N`. Con `show-errors=true` y sin errores, el encabezado `Flow Weaver Errors(...)` aparece con `[0]` y se listan todas las resoluciones sin las líneas `# - error.*`.
+- Con `show-errors=false` se listan todas las resoluciones, sin encabezado `Flow Weaver Errors(...)` y sin las líneas `# - error.*`.
+- Cada bloque incluye `key`, `fieldValue` cuando hay valor o `fieldState=ABSENT` cuando es `null`, y el resto de `ResolutionResult` (`rootScope`, `expression`, `suggested`, `value`, `fallback`, `duration`, `resolvedPath`). No hay truncamiento.
+- No se usan `entry-separator` ni `pair-separator`.
+- El banner completo se registra con **un solo `log.info`**; conserva sus saltos de línea internos, pero no genera un evento por proceso.
+
+### 5.6 Ejemplos de exclusión y errores
 
 - **`excluded-keys`**: si agregas, por ejemplo, `host_name` e `ip_address`, esos campos no se muestran en el frame. La comparación es **exacta, sensible a mayúsculas** y se hace contra la key final ya aplanada. No hay normalización ni inferencia de prefijos.
 
@@ -497,12 +554,12 @@ msg="flow-weaver error" key=data_in_amount message="No se encontró la ruta resp
 
   Las claves que sí se excluyen no generan aviso. No lanza excepción: la clave ausente simplemente no afecta la salida.
 
-  **Importante:** `excluded-keys` filtra solo el frame (`fields`). No filtra `requestDTO.getResolutions()`, así que una key excluida puede seguir apareciendo en la sección de errores si su resolución falló y `show-errors=true`.
+  **Importante:** `excluded-keys` filtra solo el frame (`fields`). No filtra `requestDTO.getResolutions()`, así que una key excluida puede seguir apareciendo en la sección de errores o en el listado de resoluciones de `ERROR_DIAG`.
 
-  Para keys dinámicas de `dataIn`, `dataOut` y `dataInOut`, usa las listas por grupo de la sección 5.6.
+  Para keys dinámicas de `dataIn`, `dataOut` y `dataInOut`, usa las listas por grupo de la sección 5.7.
 - **`show-errors`**: al activarlo, si alguna expresión no se resolvió (cayó en fallback), se agrega una sección de errores bajo el frame mostrando la clave, el mensaje y las sugerencias de cada resolución fallida. El fallback del handler (`flow-weaver.behavior.print-fallback`) es independiente: fuerza `show-errors=true` con su propio `FlowWeaverFrameProperties` y no toma los valores de este nodo.
 
-### 5.6 Exclusión por grupo de datos
+### 5.7 Exclusión por grupo de datos
 
 `excluded-keys` sirve para claves exactas, pero las datas son dinámicas: cada `@DataParam` produce una key distinta. Para eso existen tres listas que se aplican por grupo:
 

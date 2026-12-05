@@ -324,6 +324,31 @@ class FrameFormatterTest {
                 formatter.formatLogFmt(null, null, properties));
     }
 
+    @Test
+    void formatsLogFmtFrameWithTheRenderedFieldCount() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setExcludedKeys(List.of("secret"));
+        properties.setSkipNulls(true);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("secret", "no debe aparecer");
+        fields.put("nullValue", null);
+        fields.put("kept", "visible");
+
+        FrameFormatter.LogFmtFrame frame = formatter.formatLogFmtFrame(fields, properties);
+
+        assertEquals("msg=\"flow-weaver result\" kept=visible", frame.line());
+        assertEquals(1, frame.fieldCount());
+    }
+
+    @Test
+    void errorDiagFormatDelegatesToTheLogFmtResultLine() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.ERROR_DIAG);
+
+        assertEquals("msg=\"flow-weaver result\" fw_request_id=abc-123",
+                formatter.format(fieldsOf("fw_request_id", "abc-123"), properties));
+    }
+
     private static ResolutionResult resolution(String message, List<String> suggestions) {
         return new ResolutionResult(null, null, null, null, null, true, null, null,
                 new ResolutionError(message, suggestions));

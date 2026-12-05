@@ -240,7 +240,7 @@ flow-weaver.frame.excluded-keys[0]=data_out_userId
 
 Configurar `userId`, `user_id` o `data-out-userId` no coincide y genera un `WARN` de clave ausente. La comparación de `excluded-keys` es exacta, sensible a mayúsculas y posterior al aplanado.
 
-> `excluded-keys` solo filtra el frame. Si la resolución de esa key falló y `show-errors=true`, seguirá apareciendo en la sección `Flow Weaver Errors(...)` porque esa sección se alimenta de `requestDTO.getResolutions()`, no de `fields`.
+> `excluded-keys` solo filtra el frame. Si la resolución de esa key falló, seguirá apareciendo en la sección `Flow Weaver Errors(...)` o en el listado de resoluciones de `ERROR_DIAG`, porque ambos se alimentan de `requestDTO.getResolutions()`, no de `fields`.
 
 ---
 

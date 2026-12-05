@@ -61,7 +61,10 @@ flow-weaver:
   # --------------------------------------------------------------------------
   frame:
     # DUAL_LINE: claves en una línea y valores en la siguiente.
-    # SINGLE_LINE: pares clave=valor. Default: DUAL_LINE.
+    # SINGLE_LINE: pares clave=valor.
+    # LOG_FMT: logfmt en una línea.
+    # ERROR_DIAG: banner con logfmt + resoluciones agrupadas (jsonReq/jsonRes).
+    # Default: DUAL_LINE.
     output-mode: DUAL_LINE
 
     # Separador entre campos. Default: "|".

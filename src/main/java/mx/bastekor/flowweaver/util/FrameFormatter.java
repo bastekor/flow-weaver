@@ -26,11 +26,18 @@ public class FrameFormatter {
     private static final String RESULT_MSG = "msg=\"flow-weaver result\"";
     private static final String ERROR_MSG = "msg=\"flow-weaver error\"";
 
+    /**
+     * Línea logfmt de resultado junto con la cantidad de campos que
+     * realmente se renderizaron después de aplicar los filtros del frame.
+     */
+    public record LogFmtFrame(String line, int fieldCount) {
+    }
+
     public String format(Map<String, Object> fields, FlowWeaverFrameProperties properties) {
         return switch (properties.getOutputMode()) {
             case DUAL_LINE -> this.formatDualLine(fields, properties);
             case SINGLE_LINE -> this.formatSingleLine(fields, properties);
-            case LOG_FMT -> String.join(LF, this.formatLogFmt(fields, null, properties));
+            case LOG_FMT, ERROR_DIAG -> String.join(LF, this.formatLogFmt(fields, null, properties));
         };
     }
 
@@ -64,12 +71,9 @@ public class FrameFormatter {
     public List<String> formatLogFmt(Map<String, Object> fields,
                                      Map<String, ResolutionResult> resolutions,
                                      FlowWeaverFrameProperties properties) {
-        List<Map.Entry<String, Object>> entries = this.prepareEntries(fields, properties);
+        LogFmtFrame frame = this.formatLogFmtFrame(fields, properties);
         List<String> lines = new ArrayList<>();
-
-        StringBuilder result = new StringBuilder(RESULT_MSG);
-        this.appendPairs(result, entries);
-        lines.add(result.toString());
+        lines.add(frame.line());
 
         if (properties.isShowErrors() && !isEmpty(resolutions)) {
             resolutions.forEach((key, value) -> {
@@ -90,6 +94,19 @@ public class FrameFormatter {
             });
         }
         return lines;
+    }
+
+    /**
+     * Construye la línea logfmt de resultado aplicando los filtros del frame
+     * una sola vez. Devuelve también la cantidad de campos renderizados para
+     * que otros modos puedan encabezar su salida sin repetir el filtrado.
+     */
+    public LogFmtFrame formatLogFmtFrame(Map<String, Object> fields,
+                                         FlowWeaverFrameProperties properties) {
+        List<Map.Entry<String, Object>> entries = this.prepareEntries(fields, properties);
+        StringBuilder result = new StringBuilder(RESULT_MSG);
+        this.appendPairs(result, entries);
+        return new LogFmtFrame(result.toString(), entries.size());
     }
 
     private void appendPairs(StringBuilder sb, List<Map.Entry<String, Object>> entries) {

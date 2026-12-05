@@ -1,4 +1,4 @@
-package mx.bastekor.flowweaver.functional.logfmt;
+package mx.bastekor.flowweaver.functional.logcapture;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;

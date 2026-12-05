@@ -300,6 +300,14 @@ fw_request_id=abc-123|group=PAYMENTS|code=EXECUTE-PAYMENT|status=SOURCE_SUCCESS
 
 Si `entry-separator` y `pair-separator` son iguales en `SINGLE_LINE`, se lanza `FlowWeaverException` con estatus `INTERNAL_ERROR`; el servicio lo captura, avisa con un `WARN` y restituye `DUAL_LINE` con `|` y `=`. En `DUAL_LINE`, `pair-separator` se ignora.
 
+`LOG_FMT`: una línea logfmt con los pares del frame, sin banner:
+
+```
+msg="flow-weaver result" fw_request_id=abc-123 status=SOURCE_SUCCESS
+```
+
+`ERROR_DIAG`: un solo banner con la línea de resultado de `LOG_FMT` y el listado de resoluciones agrupado por entrada/salida (`jsonReq`/`jsonRes`), con el `snapshot` una sola vez por grupo. Con `show-errors=true` solo se listan las resoluciones con error y se agregan `error.message` y `error.suggestion_N`. El detalle está en [`CONFIGURACION.md`](./CONFIGURACION.md#55-salida-error_diag).
+
 Si excluyes claves y alguna configurada no aparece en el `entries` de la petición, se emite un `WARN` por clave y por evento (sin deduplicación entre peticiones). Las claves que sí se excluyen no avisan:
 
 ```yaml

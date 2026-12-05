@@ -158,6 +158,36 @@ class LoggingFlowWeaverResultHandlerTest {
         assertEquals(List.of("msg=\"flow-weaver result\" fw_request_id=abc-123"), loggedMessages());
     }
 
+    @Test
+    void logsOneErrorDiagBannerIncludingItsNewLines() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.ERROR_DIAG);
+        properties.setShowErrors(true);
+        LoggingFlowWeaverResultHandler handler =
+                new LoggingFlowWeaverResultHandler(properties, new FlowWeaverTemplateResolver(new FrameFormatter()));
+        Map<String, ResolutionResult> resolutions = new LinkedHashMap<>();
+        resolutions.put("amount", new ResolutionResult(
+                "{\"_fields\":{}}", "_fields", "amount", "amount",
+                null, true, "1ms", "amount", new ResolutionError("no se pudo resolver", List.of("revisar"))));
+        FlowWeaverResponse response = response(resolutions);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("fw_request_id", "abc-123");
+        response.setFields(fields);
+
+        handler.handle(response);
+
+        List<String> messages = loggedMessages();
+        assertEquals(1, messages.size());
+        String banner = messages.get(0);
+        assertTrue(banner.startsWith("\n" + "#".repeat(50) + "\n"));
+        assertTrue(banner.contains(" - Flow Weaver Result(ID|GROUP|CODE) [1]"));
+        assertTrue(banner.contains("msg=\"flow-weaver result\" fw_request_id=abc-123"));
+        assertTrue(banner.contains(" - Flow Weaver Errors(ID|GROUP|CODE) [1]"));
+        assertTrue(banner.contains("snapshot(jsonReq): {\"_fields\":{}}"));
+        assertTrue(banner.contains("\t * [1] key=amount, fieldState=ABSENT\n"));
+        assertTrue(banner.contains("\t\t # - error.message=\"no se pudo resolver\""));
+    }
+
     private static ResolutionResult resolution(String message, List<String> suggestions) {
         return new ResolutionResult(null, null, null, null, null, true, null, null,
                 new ResolutionError(message, suggestions));
