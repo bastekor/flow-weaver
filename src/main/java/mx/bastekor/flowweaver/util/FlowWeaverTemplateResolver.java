@@ -8,18 +8,19 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.OutputMode.ERROR_DIAG;
+import static mx.bastekor.flowweaver.enums.OutputMode.JSON_LINE;
 import static mx.bastekor.flowweaver.enums.OutputMode.LOG_FMT;
 import static org.apache.commons.lang3.StringUtils.LF;
 import static org.springframework.util.CollectionUtils.isEmpty;
 
 /**
  * Compone la salida final del log: el banner de los modos de línea, las
- * líneas independientes de {@code LOG_FMT} y el diagnóstico de errores de
- * {@code ERROR_DIAG}. Delega el formato del frame a {@link FrameFormatter}.
+ * líneas independientes de {@code LOG_FMT}, el diagnóstico de errores de
+ * {@code ERROR_DIAG} y la línea JSON de {@code JSON_LINE}. Delega el formato
+ * del frame a {@link FrameFormatter}.
  */
 @Component
 @RequiredArgsConstructor
@@ -27,8 +28,6 @@ public class FlowWeaverTemplateResolver {
 
     private static final String HASH_TAG = "#".repeat(50);
     private static final String EN_DASH = "-".repeat(50);
-    private static final String INPUT_GROUP = "jsonReq";
-    private static final String OUTPUT_GROUP = "jsonRes";
 
     private final FrameFormatter frameFormatter;
 
@@ -38,6 +37,9 @@ public class FlowWeaverTemplateResolver {
                                 final FlowWeaverFrameProperties properties) {
         if (properties.getOutputMode() == LOG_FMT) {
             return this.frameFormatter.formatLogFmt(fields, resolutions, properties);
+        }
+        if (properties.getOutputMode() == JSON_LINE) {
+            return List.of(this.frameFormatter.formatJsonLine(key, fields, resolutions, properties));
         }
         if (properties.getOutputMode() == ERROR_DIAG) {
             return List.of(this.errorDiagBanner(key, fields, resolutions, properties));
@@ -55,20 +57,11 @@ public class FlowWeaverTemplateResolver {
                                    final Map<String, ResolutionResult> resolutions,
                                    final FlowWeaverFrameProperties properties) {
         final FrameFormatter.LogFmtFrame frame = this.frameFormatter.formatLogFmtFrame(fields, properties);
-
-        final List<Map.Entry<String, ResolutionResult>> all = resolutions == null
-                ? List.of()
-                : resolutions.entrySet().stream()
-                .filter(entry -> entry.getKey() != null && entry.getValue() != null)
-                .sorted(Map.Entry.comparingByKey())
-                .toList();
-        final List<Map.Entry<String, ResolutionResult>> errors = all.stream()
-                .filter(entry -> entry.getValue().getError() != null)
-                .toList();
+        final ResolutionGroups groups = ResolutionGroups.from(resolutions);
 
         final boolean showErrors = properties.isShowErrors();
-        final boolean onlyErrors = showErrors && !errors.isEmpty();
-        final List<Map.Entry<String, ResolutionResult>> listed = onlyErrors ? errors : all;
+        final boolean onlyErrors = showErrors && !groups.errors().isEmpty();
+        final List<ResolutionGroups.Entry> listed = onlyErrors ? groups.errors() : groups.all();
 
         final StringBuilder sb = new StringBuilder();
         sb.append(LF).append(HASH_TAG).append(LF);
@@ -81,7 +74,7 @@ public class FlowWeaverTemplateResolver {
         }
         if (showErrors) {
             sb.append(" - Flow Weaver Errors(").append(key).append(") [")
-                    .append(errors.size()).append("]").append(LF);
+                    .append(groups.errors().size()).append("]").append(LF);
         }
 
         this.appendErrorDiagGroups(sb, listed, onlyErrors);
@@ -91,30 +84,25 @@ public class FlowWeaverTemplateResolver {
     }
 
     private void appendErrorDiagGroups(final StringBuilder sb,
-                                       final List<Map.Entry<String, ResolutionResult>> resolutions,
+                                       final List<ResolutionGroups.Entry> resolutions,
                                        final boolean withError) {
         int number = 1;
         for (boolean responseGroup : new boolean[]{false, true}) {
-            final List<Map.Entry<String, ResolutionResult>> group = resolutions.stream()
-                    .filter(entry -> ResolveHelper.isResponseExpression(entry.getValue().getExpression()) == responseGroup)
+            final List<ResolutionGroups.Entry> group = resolutions.stream()
+                    .filter(entry -> ResolutionGroups.isResponse(entry) == responseGroup)
                     .toList();
             if (group.isEmpty()) {
                 continue;
             }
 
-            final String groupName = responseGroup ? OUTPUT_GROUP : INPUT_GROUP;
-            final String snapshot = group.stream()
-                    .map(Map.Entry::getValue)
-                    .map(ResolutionResult::getSnapshot)
-                    .filter(Objects::nonNull)
-                    .findFirst()
-                    .orElse(null);
+            final String groupName = responseGroup ? ResolutionGroups.JSON_RES : ResolutionGroups.JSON_REQ;
+            final String snapshot = ResolutionGroups.snapshot(group);
 
             sb.append("snapshot(").append(groupName).append("): ")
                     .append(snapshot == null ? "null" : snapshot).append(LF);
 
-            for (Map.Entry<String, ResolutionResult> entry : group) {
-                this.appendErrorDiagResolution(sb, number++, entry.getKey(), entry.getValue(), withError);
+            for (ResolutionGroups.Entry entry : group) {
+                this.appendErrorDiagResolution(sb, number++, entry.key(), entry.result(), withError);
             }
         }
     }

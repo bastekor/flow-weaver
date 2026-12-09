@@ -349,6 +349,16 @@ class FrameFormatterTest {
                 formatter.format(fieldsOf("fw_request_id", "abc-123"), properties));
     }
 
+    @Test
+    void jsonLineFormatBuildsACompactLineWithoutResolutions() {
+        FlowWeaverFrameProperties properties = new FlowWeaverFrameProperties();
+        properties.setOutputMode(OutputMode.JSON_LINE);
+
+        assertEquals("{\"msg\":\"flow-weaver result\",\"key\":null,\"fieldCount\":1,"
+                        + "\"fields\":{\"fw_request_id\":\"abc-123\"}}",
+                formatter.format(fieldsOf("fw_request_id", "abc-123"), properties));
+    }
+
     private static ResolutionResult resolution(String message, List<String> suggestions) {
         return new ResolutionResult(null, null, null, null, null, true, null, null,
                 new ResolutionError(message, suggestions));

@@ -23,8 +23,9 @@ Un ejemplo listo para copiar se encuentra en [`docs/application.example.yml`](./
   - [5.3 Salida SINGLE_LINE](#53-salida-single_line)
   - [5.4 Salida LOG_FMT](#54-salida-log_fmt)
   - [5.5 Salida ERROR_DIAG](#55-salida-error_diag)
-  - [5.6 Ejemplos de exclusión y errores](#56-ejemplos-de-exclusión-y-errores)
-  - [5.7 Exclusión por grupo de datos](#57-exclusión-por-grupo-de-datos)
+  - [5.6 Salida JSON_LINE](#56-salida-json_line)
+  - [5.7 Ejemplos de exclusión y errores](#57-ejemplos-de-exclusión-y-errores)
+  - [5.8 Exclusión por grupo de datos](#58-exclusión-por-grupo-de-datos)
 - [6. Equivalencia con `application.properties`](#6-equivalencia-con-applicationproperties)
 
 ---
@@ -344,9 +345,9 @@ Configura cómo se imprime el log de resultado que genera la librería (`FrameFo
 
 | Propiedad | Tipo | Default | Descripción |
 |---|---|---|---|
-| `output-mode` | `OutputMode` | `DUAL_LINE` | `DUAL_LINE`, `SINGLE_LINE`, `LOG_FMT` o `ERROR_DIAG`. |
-| `entry-separator` | `String` | `\|` | Separador entre campos (`DUAL_LINE` y `SINGLE_LINE`). Se ignora en `LOG_FMT` y `ERROR_DIAG`. |
-| `pair-separator` | `String` | `=` | Separador clave/valor (solo en `SINGLE_LINE`). Se ignora en `LOG_FMT` y `ERROR_DIAG`. |
+| `output-mode` | `OutputMode` | `DUAL_LINE` | `DUAL_LINE`, `SINGLE_LINE`, `LOG_FMT`, `ERROR_DIAG` o `JSON_LINE`. |
+| `entry-separator` | `String` | `\|` | Separador entre campos (`DUAL_LINE` y `SINGLE_LINE`). Se ignora en `LOG_FMT`, `ERROR_DIAG` y `JSON_LINE`. |
+| `pair-separator` | `String` | `=` | Separador clave/valor (solo en `SINGLE_LINE`). Se ignora en `LOG_FMT`, `ERROR_DIAG` y `JSON_LINE`. |
 | `skip-nulls` | `boolean` | `false` | Omite campos con valor `null`. No afecta vacíos ni espacios. |
 | `skip-blanks` | `boolean` | `false` | Omite valores vacíos o de solo espacios. Conserva los `null`; para quitarlos usa `skip-nulls` o `skip-nulls-and-blanks`. |
 | `skip-nulls-and-blanks` | `boolean` | `false` | Omite `null`, vacíos y solo espacios en una sola pasada. Si está activo, tiene precedencia sobre `skip-nulls` y `skip-blanks`. |
@@ -354,7 +355,7 @@ Configura cómo se imprime el log de resultado que genera la librería (`FrameFo
 | `exclude-data-in-keys` | `List<String>` | `[]` | Sufijos de `dataIn` a excluir. La librería antepone `data_in_` a cada entrada. |
 | `exclude-data-out-keys` | `List<String>` | `[]` | Sufijos de `dataOut` a excluir. La librería antepone `data_out_` a cada entrada. |
 | `exclude-data-in-out-keys` | `List<String>` | `[]` | Sufijos de `dataInOut` a excluir. La librería antepone `data_in_out_` a cada entrada. |
-| `show-errors` | `boolean` | `false` | Muestra los errores de resolución: sección de errores en `DUAL_LINE`/`SINGLE_LINE`, líneas de error en `LOG_FMT` y diagnóstico de solo errores en `ERROR_DIAG`. Sin la bandera, `ERROR_DIAG` lista todas las resoluciones. |
+| `show-errors` | `boolean` | `false` | Muestra los errores de resolución: sección de errores en `DUAL_LINE`/`SINGLE_LINE`, líneas de error en `LOG_FMT` y diagnóstico en `ERROR_DIAG`/`JSON_LINE`. Sin la bandera, `ERROR_DIAG` lista todas las resoluciones y `JSON_LINE` omite `errors`/`errorCount`. |
 
 ```yaml
 flow-weaver:
@@ -517,7 +518,50 @@ snapshot(jsonRes): {"response":{"id":1}}
 - No se usan `entry-separator` ni `pair-separator`.
 - El banner completo se registra con **un solo `log.info`**; conserva sus saltos de línea internos, pero no genera un evento por proceso.
 
-### 5.6 Ejemplos de exclusión y errores
+### 5.6 Salida JSON_LINE
+
+Una sola línea JSON compacta con el frame filtrado y, si `show-errors=true`, las resoluciones agrupadas por entrada (`jsonReq`) y salida (`jsonRes`). Está pensado para consumidores que solo escriben logs y no persisten el resultado; no es el payload de métricas ni de auditoría.
+
+```yaml
+flow-weaver:
+  frame:
+    output-mode: JSON_LINE
+    show-errors: true
+```
+
+```properties
+flow-weaver.frame.output-mode=JSON_LINE
+flow-weaver.frame.show-errors=true
+```
+
+```json
+{"msg":"flow-weaver result","key":"ID|GROUP|CODE","fieldCount":5,"fields":{"fw_request_id":"abc-123","group":"PAYMENTS","code":"EXECUTE-PAYMENT","process_status":"INTERNAL_SUCCESS","data_in_currency":"MXN"},"errorCount":2,"errors":{"jsonReq":{"snapshot":"{\"_fields\":{\"amount\":10,\"clientId\":\"C1\"}}","resolutions":[{"n":1,"key":"data_in_amount","rootScope":"_fields","expression":"amount","suggested":"amount","value":null,"fallback":true,"duration":"1ms","resolvedPath":"amount","error":{"message":"No se encontró la ruta amount","suggestions":["Verifica la ruta en @DataParam"]}}]},"jsonRes":{"snapshot":"{\"response\":{\"id\":1}}","resolutions":[{"n":2,"key":"result","rootScope":null,"expression":"response.id","suggested":"id","value":"1","fallback":false,"duration":"2ms","resolvedPath":"response.id","error":{"message":"Valor fuera de rango","suggestions":[]}}}}}
+```
+
+- `msg`, `key`, `fieldCount` y `fields` son la base. `msg` es fijo; `key` conserva el formato `id|group|code`.
+- `fields` contiene las mismas entradas filtradas que `LOG_FMT` (`excluded-keys`, listas por grupo y `skip-*`). `fieldCount` es el número de entradas después de filtros. No se serializa el `RequestDTO` crudo ni las resoluciones dentro de `fields`.
+- `errors` es un objeto con las llaves `jsonReq` y `jsonRes`. Cada llave contiene `snapshot` y `resolutions`.
+- `snapshot` es el string crudo de `methodSignature` o `methodResponse`, sin parsear. Se serializa como valor string, así que Jackson lo escapa: `"snapshot":"{\"_fields\":...}"`.
+- `resolutions` contiene los campos de `ResolutionResult` sin `fieldState` ni `fieldValue`; `value: null` ya representa la ausencia. Cada item lleva `n`, `key`, `rootScope`, `expression`, `suggested`, `value`, `fallback`, `duration`, `resolvedPath` y, solo cuando aplica, `error.message` y `error.suggestions`.
+- `n` es consecutivo entre ambos grupos: primero `jsonReq`, después `jsonRes`, y dentro de cada grupo se ordena por `key`.
+- `snapshot` se emite una sola vez por grupo: el primer valor no nulo de las resoluciones listadas.
+- Si un grupo no tiene resoluciones, su llave se omite. Por ejemplo, si solo hay resoluciones de entrada, `errors` solo contiene `jsonReq`.
+- `errorCount` es la cantidad de resoluciones con `error != null`.
+
+Matriz de `show-errors`:
+
+| `show-errors` | ¿Hay errores? | Salida |
+|---|---|---|
+| `false` | — | Solo `msg`, `key`, `fieldCount` y `fields`. Sin `errorCount` ni `errors`. |
+| `true` | Sí | `errorCount` con el total y `errors` solo con las resoluciones fallidas y su bloque `error`. |
+| `true` | No | `errorCount: 0` y `errors` con **todas** las resoluciones, sin bloque `error`. Si no hay resoluciones, `errors` queda como `{}`. |
+
+- Los `null` se conservan explícitos (`rootScope: null`, `value: null`, `snapshot: null`). El mapper no usa `NON_NULL`.
+- La salida no lleva espacios estructurales, saltos de línea, retornos de carro ni tabulaciones. Los que aparezcan dentro de un valor o de un `snapshot` se escapan como parte del string.
+- `excluded-keys` y las listas por grupo filtran solo `fields`. Una resolución fallida de una key excluida sigue apareciendo en `errors`.
+- El mensaje completo se registra con **un solo `log.info`**.
+
+### 5.7 Ejemplos de exclusión y errores
 
 - **`excluded-keys`**: si agregas, por ejemplo, `host_name` e `ip_address`, esos campos no se muestran en el frame. La comparación es **exacta, sensible a mayúsculas** y se hace contra la key final ya aplanada. No hay normalización ni inferencia de prefijos.
 
@@ -554,12 +598,12 @@ snapshot(jsonRes): {"response":{"id":1}}
 
   Las claves que sí se excluyen no generan aviso. No lanza excepción: la clave ausente simplemente no afecta la salida.
 
-  **Importante:** `excluded-keys` filtra solo el frame (`fields`). No filtra `requestDTO.getResolutions()`, así que una key excluida puede seguir apareciendo en la sección de errores o en el listado de resoluciones de `ERROR_DIAG`.
+  **Importante:** `excluded-keys` filtra solo el frame (`fields`). No filtra `requestDTO.getResolutions()`, así que una key excluida puede seguir apareciendo en la sección de errores o en las resoluciones de `ERROR_DIAG`/`JSON_LINE`.
 
-  Para keys dinámicas de `dataIn`, `dataOut` y `dataInOut`, usa las listas por grupo de la sección 5.7.
+  Para keys dinámicas de `dataIn`, `dataOut` y `dataInOut`, usa las listas por grupo de la sección 5.8.
 - **`show-errors`**: al activarlo, si alguna expresión no se resolvió (cayó en fallback), se agrega una sección de errores bajo el frame mostrando la clave, el mensaje y las sugerencias de cada resolución fallida. El fallback del handler (`flow-weaver.behavior.print-fallback`) es independiente: fuerza `show-errors=true` con su propio `FlowWeaverFrameProperties` y no toma los valores de este nodo.
 
-### 5.7 Exclusión por grupo de datos
+### 5.8 Exclusión por grupo de datos
 
 `excluded-keys` sirve para claves exactas, pero las datas son dinámicas: cada `@DataParam` produce una key distinta. Para eso existen tres listas que se aplican por grupo:
 

@@ -34,8 +34,9 @@ flow-weaver:
   # --------------------------------------------------------------------------
   frame:
     # Modo de salida: DUAL_LINE (claves y valores en líneas separadas),
-    # SINGLE_LINE (pares clave=valor), LOG_FMT (logfmt) o ERROR_DIAG
-    # (banner con logfmt + resoluciones agrupadas). Default: DUAL_LINE
+    # SINGLE_LINE (pares clave=valor), LOG_FMT (logfmt), ERROR_DIAG
+    # (banner con logfmt + resoluciones agrupadas) o JSON_LINE (una línea
+    # JSON con el frame y las resoluciones). Default: DUAL_LINE
     output-mode: DUAL_LINE
 
     # Separador entre campos. Default: "|"

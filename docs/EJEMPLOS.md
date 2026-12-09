@@ -308,6 +308,8 @@ msg="flow-weaver result" fw_request_id=abc-123 status=SOURCE_SUCCESS
 
 `ERROR_DIAG`: un solo banner con la línea de resultado de `LOG_FMT` y el listado de resoluciones agrupado por entrada/salida (`jsonReq`/`jsonRes`), con el `snapshot` una sola vez por grupo. Con `show-errors=true` solo se listan las resoluciones con error y se agregan `error.message` y `error.suggestion_N`. El detalle está en [`CONFIGURACION.md`](./CONFIGURACION.md#55-salida-error_diag).
 
+`JSON_LINE`: una sola línea JSON compacta con el frame filtrado y, si `show-errors=true`, `errors.jsonReq` y `errors.jsonRes` con `snapshot` y `resolutions`. `snapshot` es el string crudo de la firma o respuesta, sin parsear. El detalle está en [`CONFIGURACION.md`](./CONFIGURACION.md#56-salida-json_line).
+
 Si excluyes claves y alguna configurada no aparece en el `entries` de la petición, se emite un `WARN` por clave y por evento (sin deduplicación entre peticiones). Las claves que sí se excluyen no avisan:
 
 ```yaml

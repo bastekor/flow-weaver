@@ -1,5 +1,7 @@
 package mx.bastekor.flowweaver.util;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverFrameProperties;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +28,7 @@ public class FrameFormatter {
 
     private static final String RESULT_MSG = "msg=\"flow-weaver result\"";
     private static final String ERROR_MSG = "msg=\"flow-weaver error\"";
+    private static final ObjectMapper JSON_LINE_MAPPER = new ObjectMapper().findAndRegisterModules();
 
     /**
      * Línea logfmt de resultado junto con la cantidad de campos que
@@ -38,6 +42,7 @@ public class FrameFormatter {
             case DUAL_LINE -> this.formatDualLine(fields, properties);
             case SINGLE_LINE -> this.formatSingleLine(fields, properties);
             case LOG_FMT, ERROR_DIAG -> String.join(LF, this.formatLogFmt(fields, null, properties));
+            case JSON_LINE -> this.formatJsonLine(null, fields, null, properties);
         };
     }
 
@@ -107,6 +112,100 @@ public class FrameFormatter {
         StringBuilder result = new StringBuilder(RESULT_MSG);
         this.appendPairs(result, entries);
         return new LogFmtFrame(result.toString(), entries.size());
+    }
+
+    /**
+     * Genera una sola línea JSON compacta con los fields filtrados y el
+     * diagnóstico de resoluciones. No usa separadores del frame ni banner.
+     */
+    public String formatJsonLine(String key,
+                                 Map<String, Object> fields,
+                                 Map<String, ResolutionResult> resolutions,
+                                 FlowWeaverFrameProperties properties) {
+        final List<Map.Entry<String, Object>> entries = this.prepareEntries(fields, properties);
+        final Map<String, Object> root = new LinkedHashMap<>();
+        root.put("msg", "flow-weaver result");
+        root.put("key", key);
+        root.put("fieldCount", entries.size());
+        root.put("fields", this.toFieldsMap(entries));
+
+        if (properties.isShowErrors()) {
+            final ResolutionGroups groups = ResolutionGroups.from(resolutions);
+            final boolean onlyErrors = !groups.errors().isEmpty();
+            final List<ResolutionGroups.Entry> listed = onlyErrors ? groups.errors() : groups.all();
+            root.put("errorCount", groups.errors().size());
+            root.put("errors", this.buildErrors(listed, onlyErrors));
+        }
+
+        try {
+            return JSON_LINE_MAPPER.writeValueAsString(root);
+        } catch (JsonProcessingException e) {
+            throw new FlowWeaverException("Failed to serialize JSON_LINE output: " + e.getMessage(),
+                    INTERNAL_ERROR, false);
+        }
+    }
+
+    private Map<String, Object> toFieldsMap(List<Map.Entry<String, Object>> entries) {
+        final Map<String, Object> map = new LinkedHashMap<>();
+        entries.forEach(entry -> map.put(entry.getKey(), entry.getValue()));
+        return map;
+    }
+
+    private Map<String, Object> buildErrors(List<ResolutionGroups.Entry> listed, boolean withError) {
+        final Map<String, Object> errors = new LinkedHashMap<>();
+        int number = 1;
+        number = this.appendJsonGroup(errors, ResolutionGroups.JSON_REQ,
+                listed.stream().filter(entry -> !ResolutionGroups.isResponse(entry)).toList(), withError, number);
+        this.appendJsonGroup(errors, ResolutionGroups.JSON_RES,
+                listed.stream().filter(ResolutionGroups::isResponse).toList(), withError, number);
+        return errors;
+    }
+
+    private int appendJsonGroup(Map<String, Object> errors,
+                                String groupName,
+                                List<ResolutionGroups.Entry> groupListed,
+                                boolean withError,
+                                int number) {
+        if (groupListed.isEmpty()) {
+            return number;
+        }
+
+        final Map<String, Object> group = new LinkedHashMap<>();
+        group.put("snapshot", ResolutionGroups.snapshot(groupListed));
+
+        final List<Map<String, Object>> resolutionItems = new ArrayList<>();
+        for (ResolutionGroups.Entry entry : groupListed) {
+            resolutionItems.add(this.buildResolutionItem(number++, entry, withError));
+        }
+        group.put("resolutions", resolutionItems);
+        errors.put(groupName, group);
+        return number;
+    }
+
+    private Map<String, Object> buildResolutionItem(int number,
+                                                    ResolutionGroups.Entry entry,
+                                                    boolean withError) {
+        final ResolutionResult resolution = entry.result();
+        final Map<String, Object> item = new LinkedHashMap<>();
+        item.put("n", number);
+        item.put("key", entry.key());
+        item.put("rootScope", resolution.getRootScope());
+        item.put("expression", resolution.getExpression());
+        item.put("suggested", resolution.getSuggested());
+        item.put("value", resolution.getValue());
+        item.put("fallback", resolution.isFallback());
+        item.put("duration", resolution.getDuration());
+        item.put("resolvedPath", resolution.getResolvedPath());
+        if (withError) {
+            final ResolutionError error = resolution.getError();
+            final Map<String, Object> errorNode = new LinkedHashMap<>();
+            errorNode.put("message", error == null ? null : error.getMessage());
+            errorNode.put("suggestions", error == null || error.getSuggestions() == null
+                    ? List.of()
+                    : error.getSuggestions());
+            item.put("error", errorNode);
+        }
+        return item;
     }
 
     private void appendPairs(StringBuilder sb, List<Map.Entry<String, Object>> entries) {

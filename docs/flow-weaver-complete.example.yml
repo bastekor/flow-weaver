@@ -64,6 +64,7 @@ flow-weaver:
     # SINGLE_LINE: pares clave=valor.
     # LOG_FMT: logfmt en una línea.
     # ERROR_DIAG: banner con logfmt + resoluciones agrupadas (jsonReq/jsonRes).
+    # JSON_LINE: una línea JSON compacta con el frame y las resoluciones.
     # Default: DUAL_LINE.
     output-mode: DUAL_LINE
 

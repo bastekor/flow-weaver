@@ -197,7 +197,7 @@ No hay fusión profunda ni detección de colisiones. Si el POJO externo declara 
 
 #### Exclusión de claves y la sección de errores
 
-`excluded-keys` y las listas `exclude-data-in-keys`, `exclude-data-out-keys` y `exclude-data-in-out-keys` filtran únicamente las entradas del frame. **No filtran `requestDTO.getResolutions()`**, por lo que una key excluida puede seguir apareciendo en la sección `Flow Weaver Errors(...)` o en el listado de resoluciones de `ERROR_DIAG`.
+`excluded-keys` y las listas `exclude-data-in-keys`, `exclude-data-out-keys` y `exclude-data-in-out-keys` filtran únicamente las entradas del frame. **No filtran `requestDTO.getResolutions()`**, por lo que una key excluida puede seguir apareciendo en la sección `Flow Weaver Errors(...)` o en las resoluciones de `ERROR_DIAG`/`JSON_LINE`.
 
 Además, una key configurada que no exista en el frame genera un `WARN` por key y por evento. Esto suele pasar cuando se configura el nombre Java (`userId`) en lugar de la key final (`data_out_userId`), cuando se usa snake_case para un `@DataParam` que se declaró en camelCase, o cuando se incluye el prefijo en una de las listas por grupo. En estas últimas, el aviso muestra la entrada original y la key final resuelta.
 

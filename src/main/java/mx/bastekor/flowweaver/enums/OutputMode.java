@@ -4,5 +4,6 @@ public enum OutputMode {
     SINGLE_LINE,
     DUAL_LINE,
     LOG_FMT,
-    ERROR_DIAG
+    ERROR_DIAG,
+    JSON_LINE
 }
