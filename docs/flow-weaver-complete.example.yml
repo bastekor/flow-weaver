@@ -1,0 +1,195 @@
+# ============================================================================
+# flow-weaver — Configuración completa en YAML
+# ----------------------------------------------------------------------------
+# Cópialo y renómbralo a placer. Por ejemplo:
+#   src/main/resources/flow-weaver.yml
+#
+# Intégralo a la aplicación ya montada sin reemplazar su application.yml:
+#
+#   src/main/resources/application.yml
+#   spring:
+#     config:
+#       import: classpath:flow-weaver.yml
+#
+# Si el archivo puede no existir:
+#   spring:
+#     config:
+#       import: optional:classpath:flow-weaver.yml
+#
+# Desde application.properties también funciona:
+#   spring.config.import=classpath:flow-weaver.yml
+#
+# Alternativa sin import:
+#   spring:
+#     config:
+#       additional-location: classpath:flow-weaver.yml
+#
+# Precedencia: si una propiedad existe tanto en application.yml como en este
+# archivo importado, prevalece la del documento importador.
+#
+# Este archivo es independiente de docs/application.example.yml.
+# Detalle de cada propiedad: docs/CONFIGURACION.md
+# Contrato por nodos y más ejemplos: docs/EJEMPLOS.md
+# ============================================================================
+
+flow-weaver:
+  # --------------------------------------------------------------------------
+  # COMPORTAMIENTO
+  # Prefijo: flow-weaver.behavior
+  # --------------------------------------------------------------------------
+  behavior:
+    # Profundidad máxima de anidamiento al serializar la firma de entrada/salida
+    # del método anotado (@BusinessLog / @AuditTrail). Default: 3.
+    max-depth: 5
+
+    # Intentos TOTALES de invocación del FlowWeaverResultHandler por evento.
+    # Default: 3. Máximo: 10.
+    # 0 o negativo => 1 intento + WARN. Mayor que 10 => 10 + WARN.
+    max-attempts: 3
+
+    # Traza por default cuando el handler falla sin recuperación o cuando se
+    # agotan los intentos. Default: true.
+    # El fallback es fijo: show-errors=true, DUAL_LINE, '|' y '='.
+    # No lee flow-weaver.frame.*.
+    print-fallback: true
+
+  # --------------------------------------------------------------------------
+  # LOGS / MARCO DE SALIDA
+  # Prefijo: flow-weaver.frame
+  # --------------------------------------------------------------------------
+  frame:
+    # DUAL_LINE: claves en una línea y valores en la siguiente.
+    # SINGLE_LINE: pares clave=valor. Default: DUAL_LINE.
+    output-mode: DUAL_LINE
+
+    # Separador entre campos. Default: "|".
+    entry-separator: "|"
+
+    # Separador clave/valor. Solo aplica en SINGLE_LINE. Default: "=".
+    # En SINGLE_LINE debe diferir de entry-separator.
+    pair-separator: "="
+
+    # Omite campos con valor null. Default: false.
+    skip-nulls: false
+
+    # Omite campos vacíos o solo espacios. Default: false.
+    skip-blanks: false
+
+    # Claves aplanadas que se excluyen del frame.
+    # Deben coincidir con claves exactas del RequestDTO aplanado, por ejemplo
+    # data_in_amount, no con el objeto padre data_in.
+    # Una clave configurada que no aparezca en el evento genera un WARN.
+    excluded-keys:
+      - appName
+      - appVersion
+      - ipAddress
+
+    # Muestra la sección " - Flow Weaver Errors(...)" si hay resoluciones
+    # con error. Default: false.
+    show-errors: true
+
+  # --------------------------------------------------------------------------
+  # NEGOCIO — BUSINESS LOGS DINÁMICOS
+  # Prefijo: flow-weaver.business-logs
+  # La clave del mapa debe coincidir con el `code` del @BusinessLog.
+  # Se usa con mode = DYNAMIC o MERGED; en STATIC se ignora.
+  # --------------------------------------------------------------------------
+  business-logs:
+    EXECUTE-PAYMENT:
+      # Se enlaza, pero no participa en el merge de UtilMapper.
+      correlation-id: CORR-1001
+      group: PAYMENTS
+      code: EXECUTE-PAYMENT
+      description: arg[1]
+      default-description: Ejecución de pago bancario
+      value: response.message
+      default-value: Pago procesado exitosamente
+      exception: exception.message
+      default-exception: Error en el pago
+      mode: MERGED
+
+      # Forma desglosada de los DataParamDTO. La forma compacta en una sola
+      # línea también es válida; se explica en docs/CONFIGURACION.md.
+      data-in:
+        - key: clientId
+          value: request.clientId
+          default-value: "CLIENT-000"
+        - key: amount
+          value: request.amount
+          default-value: "0"
+
+      data-out:
+        - key: account
+          value: request.sourceAccount
+          default-value: "XXXX-XXXX-XXXX-XXXX"
+        - key: account2
+          value: request.sourceAccount2
+          default-value: "XXXX-XXXX-XXXX-XXXZ"
+
+      data-in-out:
+        - key: currency
+          value: request.currency
+          default-value: "MXN"
+        - key: channel
+          value: request.channel
+          default-value: "WEB"
+
+    # Ejemplo más corto: solo los campos que necesitas.
+    VALIDATE-CLIENT:
+      group: PAYMENTS
+      code: VALIDATE-CLIENT
+      default-description: Validando identidad del cliente
+      default-value: Cliente validado correctamente
+      mode: DYNAMIC
+      data-out:
+        - key: clientId
+          value: request.clientId
+          default-value: "Desconocido"
+
+  # --------------------------------------------------------------------------
+  # NEGOCIO — AUDIT TRAILS DINÁMICOS
+  # Prefijo: flow-weaver.audit-trails
+  # La clave del mapa debe coincidir con el `code` del @AuditTrail.
+  # flow-code equivale al parentCode del @AuditTrail.
+  # Hereda todos los campos de BusinessLogDTO.
+  # --------------------------------------------------------------------------
+  audit-trails:
+    DEBIT-ACCOUNT:
+      correlation-id: CORR-1002
+      group: PAYMENTS
+      flow-code: EXECUTE-PAYMENT
+      code: DEBIT-ACCOUNT
+      description: arg[0]
+      default-description: Aplicando cargo a cuenta de origen
+      value: response.message
+      default-value: Cargo aplicado correctamente
+      exception: exception.message
+      default-exception: Error al aplicar cargo
+      mode: MERGED
+
+      data-in:
+        - key: account
+          value: request.sourceAccount
+          default-value: "XXXX-XXXX-XXXX-XXXX"
+
+      data-out:
+        - key: operationId
+          value: response.operationId
+          default-value: "OP-000"
+
+      data-in-out:
+        - key: currency
+          value: request.currency
+          default-value: "MXN"
+
+    CREDIT-ACCOUNT:
+      group: PAYMENTS
+      flow-code: EXECUTE-PAYMENT
+      code: CREDIT-ACCOUNT
+      default-description: Aplicando abono a cuenta destino
+      default-value: Abono aplicado correctamente
+      mode: MERGED
+      data-out:
+        - key: account
+          value: request.targetAccount
+          default-value: "YYYY-YYYY-YYYY-YYYY"

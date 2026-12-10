@@ -1,53 +1,108 @@
 package mx.bastekor.flowweaver.context;
 
-import lombok.Getter;
-import lombok.ToString;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.AUDIT_TRAIL_PREFIX;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.BUSINESS_LOG_PREFIX;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.GROUP_CODE_PREFIX;
+import static mx.bastekor.flowweaver.util.CodeGenerator.generate;
+import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 
 /**
- * Representa el contexto de un flujo individual dentro de un hilo.
- * Este contexto es utilizado para rastrear un identificador único de flujo
- * y contar cuántas veces ha sido referenciado en una misma ejecución o hilo.
- * Usado en conjunto con {@link FlowWeaverContextHolder}.
+ * Contexto para mantener el BusinessLog actual en cada thread
+ * Usa InheritableThreadLocal para propagar a threads hijos
  */
-@Getter
-@ToString
-public class FlowWeaverContext {
+//@Slf4j
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class FlowWeaverContext {
+
+    private static final InheritableThreadLocal<ThreadContainer> CURRENT_THREAD_CONTAINER =
+            new InheritableThreadLocal<>();
 
     /**
-     * Identificador único del flujo en curso.
-     */
-    private final String flowId;
-
-    /**
-     * Contador de referencias activas al contexto dentro del hilo.
-     * Se incrementa al reutilizar el contexto y se decrementa al liberar.
-     */
-    private int refCount;
-
-    /**
-     * Crea una nueva instancia del contexto con un ID de flujo dado
-     * y un contador de referencias inicializado en 1.
+     * Agregar {@link ThreadContainer} al contexto actual
      *
-     * @param flowId Identificador único del flujo.
+     * @param threadContainer Objeto que representa el hilo actual
      */
-    public FlowWeaverContext(String flowId) {
-        this.flowId = flowId;
-        this.refCount = 1;
+    public static void setCurrentThreadContainer(final ThreadContainer threadContainer) {
+        CURRENT_THREAD_CONTAINER.set(threadContainer);
     }
 
     /**
-     * Incrementa el contador de referencias del contexto.
-     * Llamado al reutilizar un contexto ya existente.
+     * Obtener ThreadContainer actual (crea uno si no existe)
+     *
+     * @return {@link ThreadContainer} actual.
      */
-    public void incrementRef() {
-        refCount++;
+    public static ThreadContainer getCurrentThreadContainer() {
+        ThreadContainer container = CURRENT_THREAD_CONTAINER.get();
+        if (container == null) {
+            container = new ThreadContainer();
+            setCurrentThreadContainer(container);
+        }
+        return container;
     }
 
     /**
-     * Decrementa el contador de referencias del contexto.
-     * Llamado al liberar un contexto. No realiza validación de límite mínimo.
+     * Limpiar ThreadContainer completo.
      */
-    public void decrementRef() {
-        refCount--;
+    public static void clearCurrentThreadContainer() {
+        ThreadContainer threadContainer = CURRENT_THREAD_CONTAINER.get();
+        if (threadContainer != null) {
+            CURRENT_THREAD_CONTAINER.remove();
+        }
+    }
+
+    public static BusinessLogContainer assignBusinessLogContainer(final String entryGroup, final String entryCode) {
+
+        ThreadContainer threadContainer = getCurrentThreadContainer();
+
+        final String group = defaultIfBlank(entryGroup, generate(GROUP_CODE_PREFIX));
+        final String code = defaultIfBlank(entryCode, generate(BUSINESS_LOG_PREFIX));
+
+        if (code.startsWith(BUSINESS_LOG_PREFIX)) {
+            // Buscar el "default" BL# y si no se encuentra, generar uno nuevo con default BL#
+            return threadContainer.getBusinessLogContainerDefault()
+                    .orElseGet(() -> createBusinessLogContainer(group, code));
+        }
+        // Si contiene code "BusinessLog.code" o "AuditTrail.flowCode"
+        // Buscar BusinessLogContainer en el pool por su "code", si no se encuentra creamos uno.
+        return threadContainer.getBusinessLogContainer(code)
+                .orElseGet(() -> createBusinessLogContainer(group, code));
+    }
+
+    private static BusinessLogContainer createBusinessLogContainer(final String group, final String code) {
+        final String correlationId = getCurrentThreadContainer().getCorrelationId();
+        final BusinessLogContainer businessLogContainer = new BusinessLogContainer(correlationId, group, code);
+        getCurrentThreadContainer().addBusinessLogContainer(businessLogContainer);
+        return businessLogContainer;
+    }
+
+    public static AuditTrailContainer createAuditTrailContainer(final BusinessLogContainer businessLogContainer,
+                                                                final String entryCode) {
+        final String code = defaultIfBlank(entryCode, generate(AUDIT_TRAIL_PREFIX));
+        final AuditTrailContainer auditTrailContainer = new AuditTrailContainer();
+        auditTrailContainer.fillInFields(businessLogContainer.getGroup(), businessLogContainer.getCode(),
+                businessLogContainer.getCorrelationId(), code);
+        return auditTrailContainer;
+    }
+
+    /**
+     * @param code Código del BusinessLog que se desea limpiar.
+     *             Limpiar BusinessLog específico del thread
+     */
+    public static void clearBusinessLogContainer(final String code) {
+        ThreadContainer threadContainer = getCurrentThreadContainer();
+        threadContainer.getBusinessLogContainer(code)
+                .ifPresent(businessLogContainer -> {
+                    threadContainer.clearBusinessLogContainer(code);
+                    if (threadContainer.getAllBusinessLogContainer().isEmpty()) {
+                        clearCurrentThreadContainer();
+                    }
+                });
+    }
+
+    public static boolean peekThreadContainerExists() {
+        return CURRENT_THREAD_CONTAINER.get() != null;
     }
 }

@@ -1,12 +1,12 @@
 package mx.bastekor.flowweaver.annotation;
 
-import mx.bastekor.flowweaver.enums.Mode;
-
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+
+import mx.bastekor.flowweaver.enums.Mode;
 
 /**
  * Anotación para registrar información de trazabilidad funcional (bitácora de negocio) durante la ejecución de un método.
@@ -39,7 +39,7 @@ import java.lang.annotation.Target;
  * <p><b>Ejemplo de uso:</b></p>
  * <pre>{@code
  * @BusinessLog(
- *   operationCode = "CLIENT-CREATE",
+ *   code = "CLIENT-CREATE",
  *   description = "args[1].description",
  *   defaultDescription = "Se creó un nuevo cliente",
  *   value = "response.status",
@@ -63,6 +63,13 @@ import java.lang.annotation.Target;
 public @interface BusinessLog {
 
     /**
+     * Código grupal de flujo funcional (group) proporcionado por negocio.
+     * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
+     * por default (GC#XXXX-XXXX).
+     */
+    String group() default "";
+
+    /**
      * Código del flujo funcional (operationCode) proporcionado por negocio.
      * <p>
      * Puede ser:
@@ -70,9 +77,9 @@ public @interface BusinessLog {
      * - Un texto directo definido aquí.
      * <p>
      * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
-     * basado en clase y método como fallback.
+     * por default (BL#XXXX-XXXX).
      */
-    String operationCode() default "";
+    String code() default "";
 
     /**
      * Descripción del flujo funcional.
@@ -134,12 +141,12 @@ public @interface BusinessLog {
      * o uno dinámico (con extracción de datos en tiempo de ejecución).
      * <p>
      * Opciones:
-     * <lo>
+     * <ul>
      * <li><b>STATIC (default)</b>: Se usa lo definido tal cual en la anotación o configuración.</li>
      * <li><b>DYNAMIC</b>: Se permite extracción en tiempo de ejecución desde los argumentos y el resultado
      * mediante datos de configuración.</li>
      * <li><b>MERGED</b>: Combina ambos enfoques (usualmente se da preferencia al dinámico si se resuelve).</li>
-     * </lo>
+     * </ul>
      */
     Mode mode() default Mode.STATIC;
 

@@ -25,7 +25,7 @@ import java.lang.annotation.Target;
  *
  * <p><b>Expresiones y valores por defecto:</b></p>
  * <ul>
- *   <li>Las propiedades como {@code value}, {@code exception}, {@code description}, etc.,
+ *   <li>Las propiedades como {@code value}, {@code exception}, {@code description}, etc,
  *   pueden contener expresiones que se evaluarán contra el contexto del método.</li>
  *   <li>Si no se pueden resolver en tiempo de ejecución, se utilizarán los valores de respaldo:
  *   {@code defaultValue}, {@code defaultException}, {@code defaultDescription}, etc.</li>
@@ -41,10 +41,10 @@ import java.lang.annotation.Target;
  *
  * <p><b>Relación con {@code @BusinessLog}:</b></p>
  * Puede vincularse a una anotación {@code @BusinessLog} mediante el atributo
- * {@code relatedBusinessCode}, facilitando el rastreo unificado de un flujo completo.
+ * {@code parentCode}, facilitando el rastreo unificado de un flujo completo.
  *
  * <p><b>Asignación automática de operación padre:</b></p>
- * Si no se asigna el valor de `relateBusinessLog`, se generará uno por defecto usando la convención:
+ * Si no se asigna el valor de {@code parentCode}, se generará uno por defecto usando la convención:
  * <pre>
  *   {application-name}_class_{className}#methodName
  * </pre>
@@ -58,8 +58,8 @@ import java.lang.annotation.Target;
  * <p><b>Ejemplo de uso:</b></p>
  * <pre>{@code
  * @AuditTrail(
- *   relatedBusinessCode = "CLIENT-CREATE",
- *   operationCode = "client.trx.payId",
+ *   parentCode = "CLIENT-CREATE",
+ *   code = "client.trx.payId",
  *   description = "client.trx.payDesc",
  *   defaultDescription = "Se audita la creación del cliente",
  *   value = "response.status",
@@ -81,22 +81,29 @@ import java.lang.annotation.Target;
 public @interface AuditTrail {
 
     /**
+     * Código grupal de flujo funcional (group) proporcionado por negocio.
+     * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
+     * por default (GC#XXXX-XXXX).
+     */
+    String group() default "";
+
+    /**
      * Código de operación relacionado del contexto {@code @BusinessLog}, si aplica.
      * Permite establecer trazabilidad cruzada entre ambos mecanismos.
      */
-    String relatedBusinessCode() default "";
+    String parentCode() default "";
 
     /**
-     * Código del flujo funcional (operationCode) proporcionado por negocio.
+     * Código del flujo funcional (code) proporcionado por negocio.
      * <p>
      * Puede ser:
      * - Una expresión que se evalúa desde la configuración externa (ligada al Custom Dev Code).
      * - Un texto directo definido aquí.
      * <p>
      * Si no se especifica o no se resuelve, el sistema puede inferir un identificador
-     * basado en clase y método como fallback.
+     * por default (AT#XXXX-XXXX).
      */
-    String operationCode() default "";
+    String code() default "";
 
     /**
      * Descripción del flujo funcional.
