@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 public class EventEnricher {
 
     @AuditTrail(
-            parentCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
+            businessLogCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
             code = BridgeEventConstants.ENRICH_EVENT,
             description = "args[0].eventId",
             defaultDescription = "Sin evento",

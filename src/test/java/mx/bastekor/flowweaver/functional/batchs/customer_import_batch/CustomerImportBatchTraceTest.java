@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 
 import static mx.bastekor.flowweaver.functional.batchs.customer_import_batch.constant.CustomerImportConstants.CHECK_DUPLICATE;
 import static mx.bastekor.flowweaver.functional.batchs.customer_import_batch.constant.CustomerImportConstants.IMPORT_CUSTOMERS;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -54,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.business-logs.IMPORT-CUSTOMERS.data-in-out[4].value=request.source",
         "flow-weaver.business-logs.IMPORT-CUSTOMERS.data-in-out[4].default-value=ORIGEN-DESCONOCIDO",
         "flow-weaver.audit-trails.CHECK-DUPLICATE.group=IMPORT-CONFIG",
-        "flow-weaver.audit-trails.CHECK-DUPLICATE.flow-code=IMPORT-CUSTOMERS",
+        "flow-weaver.audit-trails.CHECK-DUPLICATE.business-log-code=IMPORT-CUSTOMERS",
         "flow-weaver.audit-trails.CHECK-DUPLICATE.code=CHECK-DUPLICATE",
         "flow-weaver.audit-trails.CHECK-DUPLICATE.mode=DYNAMIC",
         "flow-weaver.audit-trails.CHECK-DUPLICATE.description=args[0].email",
@@ -96,7 +97,7 @@ class CustomerImportBatchTraceTest extends AbstractTraceTest {
         assertFalse(root.getResolutions().get("data_in_out_source").isFallback());
         assertEquals("NO-RESUELTO", byCode(IMPORT_CUSTOMERS).getFields().get("data_in_out_missing"));
         assertEquals(StatusEnum.INTERNAL_SUCCESS,
-                byCode(IMPORT_CUSTOMERS).getFields().get("process-status"));
+                byCode(IMPORT_CUSTOMERS).getFields().get(PROCESS_STATUS));
 
         List<FlowWeaverResponse> duplicates = byCodeAll(CHECK_DUPLICATE);
         assertEquals(4, duplicates.size());
@@ -125,7 +126,7 @@ class CustomerImportBatchTraceTest extends AbstractTraceTest {
                 .findFirst().orElseThrow();
         assertEquals("ID_ERR#", error.getRequestDTO().getId());
         assertEquals("GC_ERR#", error.getRequestDTO().getGroup());
-        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get(PROCESS_STATUS));
     }
 
     @Test

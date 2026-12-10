@@ -27,7 +27,7 @@ Agrega la dependencia y anota un método:
 <dependency>
     <groupId>mx.bastekor</groupId>
     <artifactId>flow-weaver</artifactId>
-    <version>1.0.0.RELEASE</version>
+    <version>2.0.0.RELEASE</version>
 </dependency>
 ```
 
@@ -47,6 +47,16 @@ public PaymentResponse pay(PaymentRequest request, String message) {
 
 Al ejecutarse, se emite (por defecto en consola, de forma asíncrona) el log de resultado con el código, descripción, estado, resultado y los datos extraídos. Consulta la [guía de uso](./docs/GUIA-USO.md) para los detalles completos.
 
+> **Migración desde 1.x — `2.0.0.RELEASE`:** esta versión rompe el contrato anterior. No se conservan alias de compatibilidad.
+>
+> | Antes (`1.x`) | Ahora (`2.0.0.RELEASE`) |
+> |---|---|
+> | `@AuditTrail(parentCode = ...)` | `@AuditTrail(businessLogCode = ...)` |
+> | `flow-weaver.audit-trails.<code>.flow-code` | `flow-weaver.audit-trails.<code>.business-log-code` |
+> | `AuditTrailDTO.flowCode` | `AuditTrailDTO.businessLogCode` |
+> | `getFlowCode()` / `setFlowCode()` | `getBusinessLogCode()` / `setBusinessLogCode()` |
+> | `AuditTrailContainer.getParentCode()` / `setParentCode()` | `getBusinessLogCode()` / `setBusinessLogCode()` |
+
 ---
 
 ## Características
@@ -55,5 +65,5 @@ Al ejecutarse, se emite (por defecto en consola, de forma asíncrona) el log de 
 - **Anotaciones** `@BusinessLog`, `@AuditTrail` y `@DataParam`.
 - **Modos** `STATIC`, `DYNAMIC` y `MERGED` para combinar anotación y configuración.
 - **Expresiones** sobre la firma JSON del método (`ExpressionResolver`) con fallback por defecto y sugerencias de resolución.
-- **Contexto** por ejecución con propagación a hilos asíncronos (`AsyncConfig`).
+- **Contexto** por ejecución: 1 `correlationId`, N `BusinessLog` hermanos y N `AuditTrail` por BL, con propagación a hilos asíncronos (`AsyncConfig`).
 - **Extensible**: implementa `FlowWeaverResultHandler` para personalizar la salida ([`PERSONALIZACION.md`](./docs/PERSONALIZACION.md)).

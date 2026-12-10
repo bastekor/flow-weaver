@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class InvoiceNotificationGateway {
 
     @AuditTrail(
-            parentCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
+            businessLogCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
             code = InvoiceBatchConstants.NOTIFY_INVOICE,
             defaultValue = "notificada",
             dataInOut = {

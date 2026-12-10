@@ -15,7 +15,7 @@ import mx.bastekor.flowweaver.functional.support.SafeListAppender;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.handler.LoggingFlowWeaverResultHandler;
 import mx.bastekor.flowweaver.service.FlowWeaverAspectService;
-import mx.bastekor.flowweaver.util.FrameFormatter;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -62,7 +63,7 @@ class OrderHandlerRetryTest {
     private FlowWeaverBehaviorProperties behaviorProperties;
 
     @Autowired
-    private FrameFormatter frameFormatter;
+    private FlowWeaverTemplateResolver templateResolver;
 
     private final List<FlowWeaverResponse> captured = new CopyOnWriteArrayList<>();
     private final AtomicInteger attempts = new AtomicInteger();
@@ -84,7 +85,7 @@ class OrderHandlerRetryTest {
         frameProperties.setPairSeparator(":");
         behaviorProperties.setPrintFallback(true);
 
-        delegate = new LoggingFlowWeaverResultHandler(frameProperties, frameFormatter);
+        delegate = new LoggingFlowWeaverResultHandler(frameProperties, templateResolver);
         latch = new CountDownLatch(1);
 
         logger = (Logger) LoggerFactory.getLogger(FlowWeaverAspectService.class);
@@ -138,7 +139,7 @@ class OrderHandlerRetryTest {
         awaitFallbackLog();
 
         assertEquals(1, attempts.get());
-        assertEquals(StatusEnum.EXTERNAL_FAILURE, captured.get(0).getFields().get("process-status"));
+        assertEquals(StatusEnum.EXTERNAL_FAILURE, captured.get(0).getFields().get(PROCESS_STATUS));
         assertTrue(loggedMessages().stream().anyMatch(message -> message.contains(" - Flow Weaver Result(")));
     }
 
@@ -157,7 +158,7 @@ class OrderHandlerRetryTest {
         awaitFallbackLog();
 
         assertEquals(1, attempts.get());
-        assertEquals(StatusEnum.EXTERNAL_ERROR, captured.get(0).getFields().get("process-status"));
+        assertEquals(StatusEnum.EXTERNAL_ERROR, captured.get(0).getFields().get(PROCESS_STATUS));
     }
 
     @Test

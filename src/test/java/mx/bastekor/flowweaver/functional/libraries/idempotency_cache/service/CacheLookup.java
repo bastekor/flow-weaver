@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 public class CacheLookup {
 
     @AuditTrail(
-            parentCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
+            businessLogCode = IdempotencyConstants.IDEMPOTENT_OPERATION,
             code = IdempotencyConstants.LOOKUP_CACHE,
             mode = Mode.DYNAMIC,
             defaultValue = "MISS",

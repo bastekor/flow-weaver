@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 public class InvoiceValidator {
 
     @AuditTrail(
-            parentCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
+            businessLogCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
             code = InvoiceBatchConstants.VALIDATE_INVOICE,
             description = "args[0].id",
             defaultDescription = "Sin factura",

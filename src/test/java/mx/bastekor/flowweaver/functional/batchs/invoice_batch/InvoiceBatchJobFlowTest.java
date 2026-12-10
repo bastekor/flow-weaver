@@ -90,7 +90,7 @@ class InvoiceBatchJobFlowTest {
 
         audits.forEach(audit -> {
             assertEquals(root.getCorrelationId(), audit.getCorrelationId());
-            assertEquals(PROCESS_INVOICE_BATCH, audit.getParentCode());
+            assertEquals(PROCESS_INVOICE_BATCH, audit.getBusinessLogCode());
             assertEquals(GROUP, audit.getGroup());
         });
 

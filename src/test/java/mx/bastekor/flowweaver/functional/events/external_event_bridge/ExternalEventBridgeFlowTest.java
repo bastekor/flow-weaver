@@ -84,7 +84,7 @@ class ExternalEventBridgeFlowTest {
 
         audits.forEach(audit -> {
             assertEquals(root.getCorrelationId(), audit.getCorrelationId());
-            assertEquals(BRIDGE_EXTERNAL_EVENT, audit.getParentCode());
+            assertEquals(BRIDGE_EXTERNAL_EVENT, audit.getBusinessLogCode());
             assertEquals(GROUP, audit.getGroup());
             assertEquals(StatusEnum.SOURCE_SUCCESS, audit.getStatus());
         });

@@ -8,20 +8,24 @@ import mx.bastekor.flowweaver.context.AuditTrailContainer;
 import mx.bastekor.flowweaver.context.BusinessLogContainer;
 import mx.bastekor.flowweaver.dto.AuditTrailDTO;
 import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
+import mx.bastekor.flowweaver.dto.MethodSnapshotDTO;
 import mx.bastekor.flowweaver.enums.StatusEnum;
 import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.mapper.RequestDTOMapper;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import mx.bastekor.flowweaver.util.FrameExtractor;
-import mx.bastekor.flowweaver.util.FrameFormatter;
-import mx.bastekor.flowweaver.util.Util;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.INTERCEPTED_THREAD_NAME;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.MAPPED_DURATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.METHOD_DURATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.ORIGIN_THREAD_NAME;
 import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_ERROR;
@@ -40,11 +44,11 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
 
     private static final String ERROR_MESSAGE = "Error '{}' no manejado, message={}";
 
-    private final FrameFormatter frameFormatter;
     private final FrameExtractor frameExtractor;
     private final RequestDTOMapper requestDTOMapper;
+    private final FlowWeaverTemplateResolver templateResolver;
     private final FlowWeaverBehaviorProperties behaviorProperties;
-    private final FlowWeaverResultHandler flowWeaverResultHandler;
+    private final FlowWeaverResultHandler resultHandler;
 
     @Override
     @Async("flowWeaverExecutor")
@@ -62,25 +66,15 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
 
     private void sendHandler(final String methodDuration, final Object object) {
         final Instant start = Instant.now();
-
-        final FlowWeaverResponse rs = new FlowWeaverResponse();
-        final Map<String, Object> defaultFields = new HashMap<>();
-        defaultFields.put(PROCESS_STATUS, INTERNAL_SUCCESS);
-
-        this.fillFlowWeaverResponse(object, rs, defaultFields);
-        Map<String, Object> fields = frameExtractor.extract(rs.getRequestDTO(), behaviorProperties.getMaxDepth());
-        fields.putAll(defaultFields);
-
-        rs.setFields(fields);
-        rs.setMethodSnapshotDTO(toMethodSnapshot(rs.getMethodSignature(), rs.getMethodResponse(), methodDuration));
-
+        final FlowWeaverResponse rs = this.fillFlowWeaverResponse(object, methodDuration);
         boolean bool = true;
         int count = 1;
 
         while (bool && count <= behaviorProperties.getMaxAttempts()) {
-            rs.setMappedDuration(getDuration(start, Instant.now())); // Duración del mapeo de datos...
+            rs.setMappedDuration(getDuration(start, Instant.now())); // Duración del mapeo de datos interno...
+            rs.getFields().put(MAPPED_DURATION, rs.getMappedDuration());
             try {
-                flowWeaverResultHandler.handle(rs);
+                resultHandler.handle(rs);
                 bool = false;
             } catch (FlowWeaverException e) {
                 log.warn("Intento '{}' fallido; status='{}', message={}", count, e.getStatus(), e.getMessage());
@@ -92,7 +86,7 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
                         // La corrección se hizo en LoggingFlowWeaverResultHandler para demostración de correcciones en implementación
                         log.warn("Autocorrección del frameProperties: separadores idénticos no válidos en SINGLE_LINE; se restituye outputMode={}, entrySeparator='{}', pairSeparator='{}'", DUAL_LINE, "|", "=");
                     } else {
-                        fields.put(PROCESS_STATUS, failureStatus);
+                        rs.getFields().put(PROCESS_STATUS, failureStatus);
                         final String message = "Notificar a soporte (solo sí 'INTERNAL_ERROR' no fue lanzado por implementador) para tratamiento y/o corrección del error.";
                         log.error(ERROR_MESSAGE, failureStatus, message, e);
                         this.printLoggingFallback(rs);
@@ -102,19 +96,19 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
                     if (e.isRecoverable()) {
                         log.warn("Autocorrección (esperada) de implementación personalizada. Intento '{}' ejecutado...", count);
                     } else {
-                        fields.put(PROCESS_STATUS, failureStatus);
+                        rs.getFields().put(PROCESS_STATUS, failureStatus);
                         log.error(ERROR_MESSAGE, failureStatus, e.getMessage(), e);
                         this.printLoggingFallback(rs);
                         bool = false;
                     }
                 } else {
-                    fields.put(PROCESS_STATUS, failureStatus);
+                    rs.getFields().put(PROCESS_STATUS, failureStatus);
                     log.error("El status('{}') no es posible de procesar porque no forma parte de los estados a validar", e.getStatus(), e);
                     this.printLoggingFallback(rs);
                     bool = false;
                 }
             } catch (Exception ex) {
-                fields.put(PROCESS_STATUS, EXTERNAL_ERROR);
+                rs.getFields().put(PROCESS_STATUS, EXTERNAL_ERROR);
                 log.error(ERROR_MESSAGE, "¡DESCONOCIDO#ALERTA! - Exception(" + ex.getClass().getSimpleName() + ")", ex.getMessage(), ex);
                 this.printLoggingFallback(rs);
                 bool = false;
@@ -127,11 +121,17 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
         }
     }
 
-    private void fillFlowWeaverResponse(final Object object, final FlowWeaverResponse rs, final Map<String, Object> fields) {
+    private FlowWeaverResponse fillFlowWeaverResponse(final Object object, final String methodDuration) {
+
+        final FlowWeaverResponse rs = new FlowWeaverResponse();
+        final Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(PROCESS_STATUS, INTERNAL_SUCCESS);
 
         if (object instanceof BusinessLogContainer container) {
-            rs.setMethodSignature(container.getExitSignature());
-            rs.setMethodResponse(container.getResponse());
+
+            this.fillWithContainer(container.getExitSignature(), container.getResponse(), container.getOriginThreadName(),
+                    container.getInterceptedThreadName(), methodDuration, rs, fields);
+
             rs.setAnnotationDTO(requestDTOMapper.resolveBusinessLog(container));
             // Puede ser null en caso de que no logre mapear la anotación o más probable aún, la "configuración".
             if (rs.getAnnotationDTO() == null) {
@@ -143,8 +143,10 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
         }
 
         if (object instanceof AuditTrailContainer container) {
-            rs.setMethodSignature(defaultIfBlank(container.getEntrySignature(), container.getExitSignature()));
-            rs.setMethodResponse(container.getResponse());
+
+            this.fillWithContainer(defaultIfBlank(container.getEntrySignature(), container.getExitSignature()), container.getResponse(),
+                    container.getOriginThreadName(), container.getInterceptedThreadName(), methodDuration, rs, fields);
+
             rs.setAnnotationDTO(requestDTOMapper.resolveAuditTrail(container));
             // Puede ser null en caso de que no logre mapear la anotación o más probable aún, la configuración.
             if (rs.getAnnotationDTO() == null) {
@@ -154,6 +156,32 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
                 rs.setRequestDTO(requestDTOMapper.build(container, (AuditTrailDTO) rs.getAnnotationDTO()));
             }
         }
+
+        // Se agrega aplanado de requestDTO
+        fields.putAll(frameExtractor.extract(rs.getRequestDTO(), behaviorProperties.getMaxDepth()));
+        rs.setFields(fields);
+        return rs;
+    }
+
+    private void fillWithContainer(final String signature,
+                                   final String response,
+                                   final String originThreadName,
+                                   final String interceptedThreadName,
+                                   final String methodDuration,
+                                   final FlowWeaverResponse rs,
+                                   final Map<String, Object> fields) {
+
+        fields.put(METHOD_DURATION, methodDuration);
+        fields.put(ORIGIN_THREAD_NAME, originThreadName);
+        fields.put(INTERCEPTED_THREAD_NAME, interceptedThreadName);
+
+        MethodSnapshotDTO<?> methodSnapshot = toMethodSnapshot(signature, response, methodDuration);
+        methodSnapshot.setOriginThreadName(originThreadName);
+        methodSnapshot.setInterceptedThreadName(interceptedThreadName);
+
+        rs.setMethodSnapshotDTO(methodSnapshot);
+        rs.setMethodSignature(signature);
+        rs.setMethodResponse(response);
     }
 
     /**
@@ -167,11 +195,9 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
         if (behaviorProperties.isPrintFallback()) {
             final FlowWeaverFrameProperties framePropertiesDefault = new FlowWeaverFrameProperties();
             framePropertiesDefault.setShowErrors(true);
-            // Aquí ya no se da la exception por mismo valor en los separadores
-            final String frame = frameFormatter.format(rs.getFields(), framePropertiesDefault);
             final String key = "%s|%s|%s".formatted(rs.getRequestDTO().getId(), rs.getRequestDTO().getGroup(), rs.getRequestDTO().getCode());
-            final String loggingMessageDefault = Util.printFormatOfTheResult(key, frame, true, rs.getRequestDTO().getResolutions());
-            log.info(loggingMessageDefault);
+            this.templateResolver.resolve(key, rs.getFields(), rs.getRequestDTO().getResolutions(), framePropertiesDefault)
+                    .forEach(log::info);
         }
     }
 }

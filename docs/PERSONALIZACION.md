@@ -13,6 +13,7 @@ Más ejemplos (incluido el contrato de configuración por nodos y la carga de un
 - [3. Datos disponibles en `FlowWeaverResponse`](#3-datos-disponibles-en-flowweaverresponse)
   - [3.1 `requestDTO`](#31-requestdto)
   - [3.2 `fields`](#32-fields)
+    - [Origen y forma de las claves](#origen-y-forma-de-las-claves)
 - [4. Cómo registrar tu propio handler](#4-cómo-registrar-tu-propio-handler)
 - [5. Contrato de estatus para implementadores](#5-contrato-de-estatus-para-implementadores)
 - [6. Ejemplo completo](#6-ejemplo-completo)
@@ -32,7 +33,7 @@ public interface FlowWeaverResultHandler {
 
 `FlowWeaverAspectService` construye el `FlowWeaverResponse` (con el `RequestDTO`, el frame aplanado, las duraciones, la firma/respuesta del método y el DTO de la anotación) e invoca `handle(rs)` al final de cada `@BusinessLog` / `@AuditTrail`. Lo que hagas dentro de `handle` es tu decisión: imprimir, persistir, publicar, etc.
 
-El número máximo de intentos de esta invocación se controla con `flow-weaver.behavior.max-attempts` (ver la sección 2.2 de [`CONFIGURACION.md`](./CONFIGURACION.md)). Si el handler falla sin recuperación o se agotan los intentos, la traza por default se emite solo cuando `flow-weaver.behavior.print-fallback` está en `true` (default; ver la sección 2.3).
+El número máximo de intentos de esta invocación se controla con `flow-weaver.behavior.max-attempts` (ver la sección 2.2 de [`CONFIGURACION.md`](./CONFIGURACION.md)). Un reintento solo ocurre ante `FlowWeaverException` recuperable y vuelve a invocar el mismo handler; la librería no repara fallos externos, por lo que la implementación custom debe corregir la causa para que el siguiente intento sea útil. Si el handler falla sin recuperación o se agotan los intentos, la traza por default se emite solo cuando `flow-weaver.behavior.print-fallback` está en `true` (default; ver la sección 2.3).
 
 ---
 
@@ -59,8 +60,8 @@ Los marcadores ` - Flow Weaver Result(...)` y ` - Flow Weaver Errors(...)` son f
 | `getMethodSignature()` | `String` | Firma del método anotado en JSON. |
 | `getMethodResponse()` | `String` | Respuesta del método anotado en JSON. |
 | `getMappedDuration()` | `String` | Duración del mapeo de datos en flow-weaver. |
-| `getMethodSnapshotDTO()` | `MethodSnapshotDTO<?>` | Snapshot de la firma; incluye `methodDuration`. |
-| `getAnnotationDTO()` | `BusinessLogDTO` | DTO resuelto desde la anotación (`BusinessLogDTO` o `AuditTrailDTO`). |
+| `getMethodSnapshotDTO()` | `MethodSnapshotDTO<?>` | Snapshot de la firma; incluye `methodDuration`, `exceptionDetail`, `originThreadName` e `interceptedThreadName`. |
+| `getAnnotationDTO()` | `BusinessLogDTO` | DTO resuelto desde la anotación (`BusinessLogDTO` o `AuditTrailDTO`; en este último expone `businessLogCode`). |
 | `getRequestDTO()` | `RequestDTO` | Resultado final de la resolución. Ver la sección 3.1. |
 | `getFields()` | `Map<String, Object>` | Frame aplanado. Ver la sección 3.2. |
 
@@ -70,7 +71,7 @@ Los marcadores ` - Flow Weaver Result(...)` y ` - Flow Weaver Errors(...)` son f
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `id` (`request_id`) | `String` | Identificador único del log. |
+| `id` (`fw_request_id`) | `String` | Identificador único del log. |
 | `group` | `String` | Grupo del flujo. |
 | `code` | `String` | Código del flujo. |
 | `description` | `String` | Descripción resuelta. |
@@ -85,26 +86,122 @@ Los marcadores ` - Flow Weaver Result(...)` y ` - Flow Weaver Errors(...)` son f
 
 > `requestDTO` se serializa (vía su `toString()` / JSON) con `@JsonInclude(NON_NULL)`, por lo que los campos nulos no aparecen en la salida por defecto.
 
-> Si la anotación o su configuración no se pudieron resolver, el frame lleva `processStatus=INTERNAL_ERROR` y el DTO de fallback trae `id=ID_ERR#`, `group=GC_ERR#`, `code=C_ERR#` y `resolutions` vacío. Es una señal de configuración incorrecta del implementador, no un flujo degradado normal.
+> Si la anotación o su configuración no se pudieron resolver, el frame lleva `process_status=INTERNAL_ERROR` y el DTO de fallback trae `id=ID_ERR#`, `group=GC_ERR#`, `code=C_ERR#` y `resolutions` vacío. Es una señal de configuración incorrecta del implementador, no un flujo degradado normal.
 
 ### 3.2 `fields`
 
-`Map<String, Object>` con el frame ya aplanado por `FrameExtractor`. Respeta `flow-weaver.behavior.max-depth` y las propiedades de `flow-weaver.frame` (`excluded-keys`, `skip-nulls`, `skip-blanks`, separadores y modo). El mapa `resolutions` no se aplana.
+`Map<String, Object>` con el frame ya aplanado por `FrameExtractor`. Respeta `flow-weaver.behavior.max-depth` y las propiedades de `flow-weaver.frame` (`excluded-keys`, `exclude-data-in-keys`, `exclude-data-out-keys`, `exclude-data-in-out-keys`, `skip-nulls`, `skip-blanks`, `skip-nulls-and-blanks`, separadores y modo). El mapa `resolutions` no se aplana.
 
 | Clave | Tipo | Descripción |
 |---|---|---|
 | (claves del frame) | `Object` | Campos del `RequestDTO` aplanados y sus valores (según `FlowWeaverFrameProperties`). |
-| `methodDuration` | `String` | Duración del método interceptado. |
-| `mappedDuration` | `String` | Duración del mapeo de datos. |
-| `processStatus` | `StatusEnum` | Estatus de procesamiento de flow-weaver (por defecto `INTERNAL_SUCCESS`; en reintentos conserva el estatus de la falla). |
+| `method_duration` | `String` | Duración del método interceptado. |
+| `mapped_duration` | `String` | Duración del mapeo de datos. |
+| `origin_thread_name` | `String` | Hilo donde se originó la ejecución. |
+| `intercepted_thread_name` | `String` | Hilo donde el aspecto interceptó el método. |
+| `process_status` | `StatusEnum` | Estatus de procesamiento de flow-weaver (por defecto `INTERNAL_SUCCESS`; en reintentos conserva el estatus de la falla). |
 
-> `methodDuration` y `mappedDuration` los agrega `LoggingFlowWeaverResultHandler` antes de formatear. Si tu handler los necesita, agrégalos tú:
+> `FlowWeaverAspectService` deja esos cuatro valores ya resueltos en `rs.getFields()` antes de invocar cualquier handler (por defecto o custom). `mapped_duration` se recalcula en cada intento. El handler solo formatea o persiste; no necesita enriquecer el mapa manualmente.
+
+#### Origen y forma de las claves
+
+**No existe una normalización automática a snake_case.** La key final de `fields` depende del origen del valor y se forma por concatenación literal. Esto es importante porque `flow-weaver.frame.excluded-keys` compara contra la key final **exacta**, no contra el nombre Java ni contra el nombre configurado en `@DataParam`.
+
+| Origen | Regla de formación | Ejemplo de key final |
+|---|---|---|
+| Campos del `RequestDTO` y su herencia | Se usa el valor de `@JsonProperty`; por contrato actual es snake_case. | `fw_request_id`, `app_name`, `data_in_out` |
+| `@DataParam` en `dataIn` | Prefijo fijo `data_in_` + `key` literal. | `data_in_userId` |
+| `@DataParam` en `dataOut` | Prefijo fijo `data_out_` + `key` literal. | `data_out_userId` |
+| `@DataParam` en `dataInOut` | Prefijo fijo `data_in_out_` + `key` literal. | `data_in_out_userId` |
+| POJO procesado con `FrameExtractor` sin `@JsonProperty` | Se usa `field.getName()` literal. | `customerId`, `address_streetName` |
+| POJO procesado con `FrameExtractor` y `@JsonProperty` | Se usa el valor literal de la anotación, sin importar el estilo. | `customer_id` o `customerId` |
+| Entrada de un `Map` | Prefijo acumulado + `_` + key literal del mapa. | `data_out_userId` |
+| Objeto anidado | Prefijo acumulado + `_` + key literal del campo. | `address_streetName` |
+
+Reglas concretas del aplanado:
+
+1. **`@DataParam.key` se usa tal cual.** `key = "userId"` produce `data_out_userId`; no produce `data_out_user_id`.
+2. **El prefijo depende de la lista.** Un mismo `key` en `dataIn`, `dataOut` y `dataInOut` genera tres keys distintas: `data_in_<key>`, `data_out_<key>` y `data_in_out_<key>`.
+3. **Los `Map` no se aplanan recursivamente.** `FrameExtractor.expandMap` inserta `prefix + "_" + key` con el valor tal cual; si el valor es otro `Map` o un POJO, se conserva como objeto, no se descompone.
+4. **Los objetos anidados sí se recorren.** Se agrega un `_` por cada nivel, pero cada segmento conserva su nombre o su `@JsonProperty` literal.
+5. **Un mapa vacío no genera keys hijas.** Un mapa `null` genera la key padre con valor `null`. En el flujo normal de la librería, cuando no hay `dataInOut` se inserta `data_in_out=null`; cuando sí hay entradas, se insertan `data_in_out_<key>` y no se agrega la key padre `data_in_out`.
+6. **`max-depth` solo aplica al recorrido de objetos anidados**, no a la expansión de `Map`. Un mapa se expande completo en el nivel donde se encuentra.
+7. **Se omiten** campos `static`, `transient`, sintéticos y los marcados con `@JsonIgnore`.
+
+Ejemplo con una anotación:
 
 ```java
-rs.getFields().put("methodDuration",
-        rs.getMethodSnapshotDTO() == null ? null : rs.getMethodSnapshotDTO().getMethodDuration());
-rs.getFields().put("mappedDuration", rs.getMappedDuration());
+@BusinessLog(
+        dataOut = {
+                @DataParam(key = "userId", value = "response.user.id")
+        }
+)
 ```
+
+En `fields` aparece:
+
+```text
+data_out_userId=...
+```
+
+Entonces el filtro correcto es:
+
+```properties
+flow-weaver.frame.excluded-keys[0]=data_out_userId
+```
+
+No funcionan `userId`, `user_id` ni `data-out-userId`: la comparación es sensible a mayúsculas y al prefijo.
+
+Si no quieres escribir el prefijo a mano, usa la lista del grupo correspondiente. La entrada es el sufijo literal y la librería antepone el prefijo:
+
+| Propiedad | Prefijo interno | Entrada | Key final |
+|---|---|---|---|
+| `exclude-data-in-keys` | `data_in_` | `userId` | `data_in_userId` |
+| `exclude-data-out-keys` | `data_out_` | `userId` | `data_out_userId` |
+| `exclude-data-in-out-keys` | `data_in_out_` | `userId` | `data_in_out_userId` |
+
+```yaml
+flow-weaver:
+  frame:
+    exclude-data-in-keys:
+      - userId
+    exclude-data-out-keys:
+      - userId
+    exclude-data-in-out-keys:
+      - userId
+```
+
+No incluyas el prefijo en la entrada: `data_out_userId` dentro de `exclude-data-out-keys` buscaría `data_out_data_out_userId`. Tampoco normalices a snake_case si la anotación declaró camelCase.
+
+Estas listas no excluyen las claves padre `data_in`, `data_out` ni `data_in_out`; para eso usa `excluded-keys` con la key exacta.
+
+#### Fusión con los valores naturales
+
+`FlowWeaverAspectService` construye `fields` en este orden:
+
+```java
+fields.put(PROCESS_STATUS, INTERNAL_SUCCESS);
+// method_duration, origin_thread_name, intercepted_thread_name
+fields.putAll(frameExtractor.extract(rs.getRequestDTO(), maxDepth));
+```
+
+La fusión es **superficial**: si una key del aplanado coincide con una key natural, el valor del aplanado **sobrescribe** al natural. En un `LinkedHashMap`, sobrescribir no cambia la posición de la key, solo su valor.
+
+Esto también aplica si un handler custom mezcla datos propios:
+
+```java
+rs.getFields().putAll(miMapa); // las keys de miMapa ganan
+```
+
+No hay fusión profunda ni detección de colisiones. Si el POJO externo declara `processStatus` sin `@JsonProperty`, no colisiona con `process_status`; convivirán dos keys distintas con el mismo significado. Si declara `@JsonProperty("process_status")`, sí sobrescribe el valor natural.
+
+#### Exclusión de claves y la sección de errores
+
+`excluded-keys` y las listas `exclude-data-in-keys`, `exclude-data-out-keys` y `exclude-data-in-out-keys` filtran únicamente las entradas del frame. **No filtran `requestDTO.getResolutions()`**, por lo que una key excluida puede seguir apareciendo en la sección `Flow Weaver Errors(...)` o en las resoluciones de `ERROR_DIAG`/`JSON_LINE`.
+
+Además, una key configurada que no exista en el frame genera un `WARN` por key y por evento. Esto suele pasar cuando se configura el nombre Java (`userId`) en lugar de la key final (`data_out_userId`), cuando se usa snake_case para un `@DataParam` que se declaró en camelCase, o cuando se incluye el prefijo en una de las listas por grupo. En estas últimas, el aviso muestra la entrada original y la key final resuelta.
+
+Las tres listas por grupo y `excluded-keys` se combinan: la unión de todas las claves configuradas es la que se excluye. Los `skip-nulls`, `skip-blanks` y `skip-nulls-and-blanks` se aplican después de la exclusión y solo sobre las entradas que quedaron.
 
 ---
 
@@ -143,6 +240,8 @@ public class MyResultHandler implements FlowWeaverResultHandler {
 `EXTERNAL_SUCCESS` aplica cuando quieres reportar una entrega correcta de forma explícita; `EXTERNAL_FAILURE` o `EXTERNAL_ERROR`, cuando la entrega/persistencia falla. El framework captura todos y los registra sin romper el flujo del negocio.
 
 Para reintentos controlados usa el constructor con tercer argumento: `new FlowWeaverException(message, StatusEnum.EXTERNAL_FAILURE, true)` marca el fallo como **recuperable** y permite otro intento. Sin ese argumento (o con `false`) el fallo se considera sin recuperación: se registra el error y, si `print-fallback` está activo, se emite la traza por default. Al agotar los intentos también se emite esa traza.
+
+Un reintento vuelve a invocar el mismo handler; la librería no repara la causa externa. Si el handler puede corregirla (por ejemplo, reabrir conexión, ajustar formato/destino), debe hacerlo durante el intento fallido antes de lanzar la excepción recuperable. Si no puede corregirla, usa `max-attempts: 1` o lanza una excepción no recuperable.
 
 Los dos controles relacionados con tu handler se pueden declarar en cualquiera de estos formatos:
 

@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 public class PricingService {
 
     @AuditTrail(
-            parentCode = OrderConstants.CREATE_ORDER,
+            businessLogCode = OrderConstants.CREATE_ORDER,
             code = OrderConstants.CALCULATE_TOTAL,
             mode = Mode.DYNAMIC,
             defaultValue = "0"
@@ -26,7 +26,7 @@ public class PricingService {
 
     /** DYNAMIC sin entrada en la configuración: fuerza el DTO por default de la librería. */
     @AuditTrail(
-            parentCode = OrderConstants.CREATE_ORDER,
+            businessLogCode = OrderConstants.CREATE_ORDER,
             code = OrderConstants.LEGACY_DISCOUNT,
             mode = Mode.DYNAMIC,
             defaultValue = "0"

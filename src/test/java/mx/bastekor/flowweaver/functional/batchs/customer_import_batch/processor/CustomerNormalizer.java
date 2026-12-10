@@ -10,7 +10,7 @@ public class CustomerNormalizer {
 
     /** DYNAMIC sin entrada en la configuración: fuerza el DTO por default de la librería. */
     @AuditTrail(
-            parentCode = CustomerImportConstants.IMPORT_CUSTOMERS,
+            businessLogCode = CustomerImportConstants.IMPORT_CUSTOMERS,
             code = CustomerImportConstants.LEGACY_NORMALIZE,
             mode = Mode.DYNAMIC,
             defaultValue = "0"

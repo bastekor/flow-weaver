@@ -10,7 +10,7 @@ public class LegacyEventMapper {
 
     /** DYNAMIC sin entrada en la configuración: fuerza el DTO por default de la librería. */
     @AuditTrail(
-            parentCode = OrderEventConstants.PUBLISH_ORDER_EVENT,
+            businessLogCode = OrderEventConstants.PUBLISH_ORDER_EVENT,
             code = OrderEventConstants.LEGACY_EVENT_MAP,
             mode = Mode.DYNAMIC,
             defaultValue = "0"

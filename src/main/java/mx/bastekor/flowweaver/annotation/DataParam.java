@@ -45,6 +45,22 @@ public @interface DataParam {
     /**
      * Clave asociada al valor extraído. Esta clave se usará como nombre
      * del campo en el DTO final que será almacenado o auditado.
+     * <p>
+     * La clave se usa <b>literal</b>: no se convierte a snake_case ni se
+     * normaliza. En el frame aplanado se le agrega un prefijo fijo según la
+     * lista donde se declare:
+     * </p>
+     * <ul>
+     *   <li>{@code dataIn} → {@code data_in_<key>}</li>
+     *   <li>{@code dataOut} → {@code data_out_<key>}</li>
+     *   <li>{@code dataInOut} → {@code data_in_out_<key>}</li>
+     * </ul>
+     * <p>
+     * Por ejemplo, {@code key = "userId"} en {@code dataOut} produce
+     * {@code data_out_userId}. Para excluirlo con
+     * {@code flow-weaver.frame.excluded-keys}, debe usarse esa key final
+     * completa.
+     * </p>
      *
      * @return clave del parámetro
      */

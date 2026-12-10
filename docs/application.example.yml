@@ -15,9 +15,11 @@ flow-weaver:
     # del método anotado (@BusinessLog / @AuditTrail). Default: 3
     max-depth: 5
 
-    # Número máximo de intentos de invocación del FlowWeaverResultHandler.
+    # Número máximo de intentos totales de invocación del FlowWeaverResultHandler.
     # Default: 3. Máximo: 10 (si se excede, se aplica 10 y se emite WARN).
     # Si es 0 o negativo, se aplica 1 intento y se emite WARN.
+    # Un reintento solo es útil si el handler corrige la causa antes de lanzar
+    # una FlowWeaverException recuperable; si no, use max-attempts: 1.
     max-attempts: 3
 
     # Emite la traza por default del log cuando el handler falla sin
@@ -31,8 +33,10 @@ flow-weaver:
   # Prefijo: flow-weaver.frame
   # --------------------------------------------------------------------------
   frame:
-    # Modo de salida: DUAL_LINE (claves y valores en líneas separadas) o
-    # SINGLE_LINE (pares clave=valor). Default: DUAL_LINE
+    # Modo de salida: DUAL_LINE (claves y valores en líneas separadas),
+    # SINGLE_LINE (pares clave=valor), LOG_FMT (logfmt), ERROR_DIAG
+    # (banner con logfmt + resoluciones agrupadas) o JSON_LINE (una línea
+    # JSON con el frame y las resoluciones). Default: DUAL_LINE
     output-mode: DUAL_LINE
 
     # Separador entre campos. Default: "|"
@@ -44,13 +48,28 @@ flow-weaver:
     # Omite campos con valor null. Default: false
     skip-nulls: false
 
-    # Omite campos en blanco (valor vacío o solo espacios). Default: false
+    # Omite valores vacíos o de solo espacios. Conserva los null.
+    # Default: false
     skip-blanks: false
 
-    # Lista de claves que serán excluidas de la salida.
+    # Omite null, vacíos y solo espacios en una sola pasada. Si está activo,
+    # tiene precedencia sobre skip-nulls y skip-blanks. Default: false
+    skip-nulls-and-blanks: false
+
+    # Lista de claves finales exactas que serán excluidas de la salida.
     excluded-keys:
-      - appName
-      - appVersion
+      - app_name
+      - app_version
+
+    # Sufijos literales de dataIn/dataOut/dataInOut que se excluyen.
+    # La librería antepone data_in_, data_out_ o data_in_out_ según la lista.
+    # No incluyas el prefijo ni cambies el estilo de la key.
+    exclude-data-in-keys:
+      - amount
+    exclude-data-out-keys:
+      - clientId
+    exclude-data-in-out-keys:
+      - currency
 
     # Muestra la sección de errores de resolución (fallback) junto al frame.
     # Default: false
@@ -81,12 +100,12 @@ flow-weaver:
 
   # --------------------------------------------------------------------------
   # Mapa de AuditTrail dinámicos. La clave es el `code` del @AuditTrail
-  # (NO el parentCode/flowCode). Se usa con mode = DYNAMIC o MERGED.
+  # (NO el `businessLogCode`). Se usa con mode = DYNAMIC o MERGED.
   # --------------------------------------------------------------------------
   audit-trails:
     DEBIT-ACCOUNT:
       group: PAYMENTS
-      flow-code: EXECUTE-PAYMENT
+      business-log-code: EXECUTE-PAYMENT
       code: DEBIT-ACCOUNT
       default-description: Aplicando cargo a cuenta de origen
       default-value: Cargo aplicado correctamente
@@ -96,7 +115,7 @@ flow-weaver:
 
     CREDIT-ACCOUNT:
       group: PAYMENTS
-      flow-code: EXECUTE-PAYMENT
+      business-log-code: EXECUTE-PAYMENT
       code: CREDIT-ACCOUNT
       default-description: Aplicando abono a cuenta destino
       default-value: Abono aplicado correctamente

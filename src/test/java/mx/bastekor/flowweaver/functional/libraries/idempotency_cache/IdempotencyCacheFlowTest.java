@@ -87,7 +87,7 @@ class IdempotencyCacheFlowTest {
 
         audits.forEach(audit -> {
             assertEquals(root.getCorrelationId(), audit.getCorrelationId());
-            assertEquals(IDEMPOTENT_OPERATION, audit.getParentCode());
+            assertEquals(IDEMPOTENT_OPERATION, audit.getBusinessLogCode());
             assertEquals(GROUP, audit.getGroup());
             assertEquals(StatusEnum.SOURCE_SUCCESS, audit.getStatus());
         });

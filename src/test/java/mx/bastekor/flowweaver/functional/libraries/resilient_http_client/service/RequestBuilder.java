@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 public class RequestBuilder {
 
     @AuditTrail(
-            parentCode = HttpClientConstants.HTTP_CALL,
+            businessLogCode = HttpClientConstants.HTTP_CALL,
             code = HttpClientConstants.BUILD_REQUEST,
             description = "args[0].url",
             defaultDescription = "Sin URL",

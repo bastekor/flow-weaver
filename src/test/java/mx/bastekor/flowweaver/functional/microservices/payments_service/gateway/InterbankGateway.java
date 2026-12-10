@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 public class InterbankGateway {
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "VALIDATE-INTERBANK",
             defaultDescription = "Validando cuenta destino en banco externo",
             defaultValue = "Cuenta interbancaria validada correctamente"
@@ -17,7 +17,7 @@ public class InterbankGateway {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "TRANSFER-INTERBANK",
             defaultDescription = "Ejecutando transferencia interbancaria",
             defaultValue = "Transferencia interbancaria exitosa"

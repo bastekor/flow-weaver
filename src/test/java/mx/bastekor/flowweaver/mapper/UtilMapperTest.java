@@ -315,20 +315,20 @@ class UtilMapperTest {
     @Test
     void mergeAuditTrailDTO_priorityTakesPrecedence() {
         AuditTrailDTO priority = anAuditTrailDTO(d -> {
-            d.setFlowCode("p-flow");
+            d.setBusinessLogCode("p-flow");
             d.setGroup("p-g");
             d.setCode("p-c");
             d.setMode(Mode.MERGED);
         });
         AuditTrailDTO fallback = anAuditTrailDTO(d -> {
-            d.setFlowCode("f-flow");
+            d.setBusinessLogCode("f-flow");
             d.setGroup("f-g");
             d.setCode("f-c");
             d.setMode(Mode.DYNAMIC);
         });
 
         AuditTrailDTO result = mapper.mergeAuditTrailDTO(priority, fallback);
-        assertEquals("p-flow", result.getFlowCode());
+        assertEquals("p-flow", result.getBusinessLogCode());
         assertEquals("p-g", result.getGroup());
         assertEquals("p-c", result.getCode());
         assertEquals(Mode.MERGED, result.getMode());
@@ -337,18 +337,18 @@ class UtilMapperTest {
     @Test
     void mergeAuditTrailDTO_inheritsBusinessMerge() {
         AuditTrailDTO priority = anAuditTrailDTO(d -> {
-            d.setFlowCode("p-flow");
+            d.setBusinessLogCode("p-flow");
             d.setValue("p-v");
             d.setDescription("p-desc");
         });
         AuditTrailDTO fallback = anAuditTrailDTO(d -> {
-            d.setFlowCode("f-flow");
+            d.setBusinessLogCode("f-flow");
             d.setValue("f-v");
             d.setDescription("f-desc");
         });
 
         AuditTrailDTO result = mapper.mergeAuditTrailDTO(priority, fallback);
-        assertEquals("p-flow", result.getFlowCode());
+        assertEquals("p-flow", result.getBusinessLogCode());
         assertEquals("p-v", result.getValue());
         assertEquals("p-desc", result.getDescription());
     }
@@ -367,16 +367,16 @@ class UtilMapperTest {
     @Test
     void mergeAuditTrailDTO_fallbackFillsNullsInherited() {
         AuditTrailDTO priority = anAuditTrailDTO(d -> {
-            d.setFlowCode(null);
+            d.setBusinessLogCode(null);
             d.setDefaultDescription(null);
         });
         AuditTrailDTO fallback = anAuditTrailDTO(d -> {
-            d.setFlowCode("f-flow");
+            d.setBusinessLogCode("f-flow");
             d.setDefaultDescription("f-dd");
         });
 
         AuditTrailDTO result = mapper.mergeAuditTrailDTO(priority, fallback);
-        assertEquals("f-flow", result.getFlowCode());
+        assertEquals("f-flow", result.getBusinessLogCode());
         assertEquals("f-dd", result.getDefaultDescription());
     }
 

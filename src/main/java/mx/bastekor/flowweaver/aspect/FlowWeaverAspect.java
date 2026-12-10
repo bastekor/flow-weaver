@@ -34,11 +34,12 @@ public class FlowWeaverAspect {
 
     /**
      * Aspecto para @BusinessLog
-     * Crea el BusinessLog padre y lo establece en el contexto
+     * Crea el {@link BusinessLog} y lo establece en el contexto con su {@code code}
      */
     @Around("@annotation(businessLog)")
     public Object aroundBusinessLog(ProceedingJoinPoint joinPoint, BusinessLog businessLog) throws Throwable {
 
+        final String interceptedThreadName = Thread.currentThread().getName();
         final BusinessLogContainer blc = assignBusinessLogContainer(businessLog.group(), businessLog.code());
         StatusEnum status = null;
         Object response = null;
@@ -52,6 +53,7 @@ public class FlowWeaverAspect {
             throw throwable;
         } finally {
             blc.setStatus(status);
+            blc.setInterceptedThreadName(interceptedThreadName);
             blc.setExitSignature(mapArgs(joinPoint, behaviorProperties.getMaxDepth()));
             blc.setResponse(mapObject(response, behaviorProperties.getMaxDepth()));
             blc.setBusinessLog(businessLog);
@@ -62,16 +64,19 @@ public class FlowWeaverAspect {
 
     /**
      * Aspecto para @AuditTrail
-     * Se registra en el BusinessLog padre si existe, si no, crea uno "padrastro"
+     * Se registra en el {@link BusinessLog} indicado por {@code businessLogCode}; si no existe, crea uno automático
      */
     @Around("@annotation(auditTrail)")
     public Object aroundAuditTrail(ProceedingJoinPoint joinPoint, AuditTrail auditTrail) throws Throwable {
 
-        final BusinessLogContainer blc = assignBusinessLogContainer(auditTrail.group(), auditTrail.parentCode());
+        final String interceptedThreadName = Thread.currentThread().getName();
+        final String businessLogCode = auditTrail.businessLogCode();
+        final BusinessLogContainer blc = assignBusinessLogContainer(auditTrail.group(), businessLogCode);
         final AuditTrailContainer inAuditTrailContainer = createAuditTrailContainer(blc, auditTrail.code());
         StatusEnum status = SOURCE_SUCCESS;
         inAuditTrailContainer.setStatus(status);
         inAuditTrailContainer.setAuditTrail(auditTrail);
+        inAuditTrailContainer.setInterceptedThreadName(interceptedThreadName);
         inAuditTrailContainer.setEntrySignature(mapArgs(joinPoint, behaviorProperties.getMaxDepth()));
         flowWeaverAspectService.processAuditTrail(inAuditTrailContainer);
 
@@ -88,13 +93,14 @@ public class FlowWeaverAspect {
         } finally {
             outAuditTrailContainer.setStatus(status);
             outAuditTrailContainer.setAuditTrail(auditTrail);
-            outAuditTrailContainer.setResponse(mapObject(response, behaviorProperties.getMaxDepth()));
+            outAuditTrailContainer.setInterceptedThreadName(interceptedThreadName);
+                outAuditTrailContainer.setResponse(mapObject(response, behaviorProperties.getMaxDepth()));
             outAuditTrailContainer.setExitSignature(mapArgs(joinPoint, behaviorProperties.getMaxDepth()));
             flowWeaverAspectService.processAuditTrail(outAuditTrailContainer);
 
             // Eliminamos el "BusinessLogContainer" creado únicamente para estos "AuditTrailContainer"s.
-            // Siempre se limpia el del BusinessLog padre (cubriendo también huérfanos sin parentCode).
-            if (isBlank(auditTrail.parentCode())) {
+            // Siempre se limpia el BusinessLog creado automáticamente (sin businessLogCode).
+            if (isBlank(businessLogCode)) {
                 clearBusinessLogContainer(blc.getCode());
             }
         }

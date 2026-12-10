@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 
 import static mx.bastekor.flowweaver.functional.batchs.invoice_batch.constant.InvoiceBatchConstants.CALCULATE_TAX;
 import static mx.bastekor.flowweaver.functional.batchs.invoice_batch.constant.InvoiceBatchConstants.PROCESS_INVOICE_BATCH;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -56,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.business-logs.PROCESS-INVOICE-BATCH.data-in-out[4].value=request.tenantId",
         "flow-weaver.business-logs.PROCESS-INVOICE-BATCH.data-in-out[4].default-value=ORIGEN-DESCONOCIDO",
         "flow-weaver.audit-trails.CALCULATE-TAX.group=INVOICE-CONFIG",
-        "flow-weaver.audit-trails.CALCULATE-TAX.flow-code=PROCESS-INVOICE-BATCH",
+        "flow-weaver.audit-trails.CALCULATE-TAX.business-log-code=PROCESS-INVOICE-BATCH",
         "flow-weaver.audit-trails.CALCULATE-TAX.code=CALCULATE-TAX",
         "flow-weaver.audit-trails.CALCULATE-TAX.mode=DYNAMIC",
         "flow-weaver.audit-trails.CALCULATE-TAX.description=args[0].id",
@@ -98,7 +99,7 @@ class InvoiceBatchJobTraceTest extends AbstractTraceTest {
         assertFalse(root.getResolutions().get("data_in_out_tenantId").isFallback());
         assertEquals("NO-RESUELTO", byCode(PROCESS_INVOICE_BATCH).getFields().get("data_in_out_missing"));
         assertEquals(StatusEnum.INTERNAL_SUCCESS,
-                byCode(PROCESS_INVOICE_BATCH).getFields().get("process-status"));
+                byCode(PROCESS_INVOICE_BATCH).getFields().get(PROCESS_STATUS));
 
         List<FlowWeaverResponse> taxes = byCodeAll(CALCULATE_TAX);
         assertEquals(4, taxes.size());
@@ -129,7 +130,7 @@ class InvoiceBatchJobTraceTest extends AbstractTraceTest {
                 .findFirst().orElseThrow();
         assertEquals("ID_ERR#", error.getRequestDTO().getId());
         assertEquals("GC_ERR#", error.getRequestDTO().getGroup());
-        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get(PROCESS_STATUS));
     }
 
     @Test

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class ImportReportGateway {
 
     @AuditTrail(
-            parentCode = CustomerImportConstants.IMPORT_CUSTOMERS,
+            businessLogCode = CustomerImportConstants.IMPORT_CUSTOMERS,
             code = CustomerImportConstants.REPORT_IMPORT,
             defaultValue = "reportado",
             dataInOut = {

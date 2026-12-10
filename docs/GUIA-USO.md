@@ -19,7 +19,7 @@ La configuración por *properties* se describe por separado en [`CONFIGURACION.m
 - [4. Anotación `@AuditTrail`](#4-anotación-audittrail)
   - [4.1 Atributos](#41-atributos)
   - [4.2 Vincular con un `@BusinessLog`](#42-vincular-con-un-businesslog)
-  - [4.3 AuditTrail huérfano (padrastro automático)](#43-audittrail-huérfano-padrastro-automático)
+  - [4.3 AuditTrail huérfano (BusinessLog automático)](#43-audittrail-huérfano-businesslog-automático)
 - [5. Anotación `@DataParam`](#5-anotación-dataparam)
 - [6. Modos: STATIC, DYNAMIC y MERGED](#6-modos-static-dynamic-y-merged)
 - [7. Sintaxis de expresiones](#7-sintaxis-de-expresiones)
@@ -38,9 +38,11 @@ La librería es un JAR de Spring Boot **auto-configurable**. Para usarla basta c
 <dependency>
     <groupId>mx.bastekor</groupId>
     <artifactId>flow-weaver</artifactId>
-    <version>1.0.0.RELEASE</version>
+    <version>2.0.0.RELEASE</version>
 </dependency>
 ```
+
+> **Cambio rompiente en `2.0.0.RELEASE`:** si vienes de `1.x`, consulta la [nota de migración en `README.md`](../README.md#uso-rápido). No se conservan alias de compatibilidad.
 
 Al arrancar, Spring Boot detecta el descriptor `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` y carga automáticamente `FlowWeaverConfig`, el cual:
 
@@ -65,7 +67,7 @@ Matices de comportamiento que conviene conocer:
 |---|---|---|
 | Propósito | Bitácora **funcional** de negocio (qué se hizo). | **Auditoría** técnica/funcional (cómo se hizo). |
 | Datos de entrada | Solo `dataOut` (salida). | `dataIn`, `dataOut` y `dataInOut`. |
-| Vínculo con el padre | Es el flujo **padre**. | Puede referenciar a un `@BusinessLog` mediante `parentCode`. |
+| Vínculo con el `BusinessLog` | Es el `@BusinessLog` de la ejecución. | Referencia su `businessLogCode`. |
 | Prefijo por defecto | `BL#` | `AT#` |
 
 ### 2.2 Identificadores generados
@@ -94,8 +96,8 @@ Si no defines (o no se resuelve) un código explícito, la librería genera uno 
 
 | Atributo | Tipo | Default | Descripción |
 |---|---|---|---|
-| `group` | `String` | `""` | Código grupal del flujo funcional. Si no resuelve, se infiere `GC#XXXX-XXXX`. |
-| `code` | `String` | `""` | Código del flujo. Puede ser expresión (configuración externa) o texto directo. Si no resuelve, se infiere `BL#XXXX-XXXX`. |
+| `group` | `String` | `""` | Código grupal del flujo funcional. Si no se especifica, se infiere `GC#XXXX-XXXX`. |
+| `code` | `String` | `""` | Código literal del flujo. Se usa como clave para la configuración dinámica (`flow-weaver.business-logs`); no se evalúa como expresión. Si está vacío, se infiere `BL#XXXX-XXXX`. |
 | `description` | `String` | `""` | Expresión de la descripción del flujo. |
 | `defaultDescription` | `String` | `""` | Fallback de `description` (texto plano). |
 | `value` | `String` | `""` | Expresión del resultado en caso de éxito (contra `response`). |
@@ -107,7 +109,8 @@ Si no defines (o no se resuelve) un código explícito, la librería genera uno 
 
 **Reglas de evaluación** (aplican a `description`/`value`/`exception` y a los `@DataParam`):
 
-- Una propiedad se considera **expresión** si su valor no está vacío.
+- `group` y `code` son identificadores literales: no se evalúan como expresiones. `code` es la clave que amarra la configuración dinámica.
+- Una propiedad evaluable se considera **expresión** si su valor no está vacío.
 - Se intenta evaluar contra el contexto del método (p. ej. `args`, `response`, `exception`).
 - Si la evaluación falla, se usa el `defaultX` correspondiente.
 - Si ambos están vacíos, la propiedad se ignora.
@@ -144,16 +147,19 @@ Además de los campos comunes (`group`, `code`, `description`/`defaultDescriptio
 
 | Atributo | Tipo | Default | Descripción |
 |---|---|---|---|
-| `parentCode` | `String` | `""` | Código del `@BusinessLog` padre, para trazabilidad cruzada. |
+| `businessLogCode` | `String` | `""` | Código literal del `@BusinessLog` al que se vincula este audit trail; no se evalúa como expresión. |
 | `dataIn` | `DataParam[]` | `{}` | Datos a extraer de la entrada (`args`). |
 | `dataOut` | `DataParam[]` | `{}` | Datos a extraer de la salida (`response`). |
 | `dataInOut` | `DataParam[]` | `{}` | Datos comunes a entrada y salida. |
+
+> `group`, `code` y `businessLogCode` son literales. Las expresiones aplican a `description`, `value`, `exception` y `@DataParam.value`.
 
 ### 4.2 Vincular con un `@BusinessLog`
 
 ```java
 @AuditTrail(
-        parentCode = "EXECUTE-PAYMENT",
+        group = "PAYMENTS",
+        businessLogCode = "EXECUTE-PAYMENT",
         code = "AUDIT-OPERATION",
         defaultDescription = "Registrando operación en auditoría",
         defaultValue = "Operación auditada correctamente",
@@ -169,17 +175,13 @@ public String audit(String operation, String detail) {
 }
 ```
 
-### 4.3 AuditTrail huérfano (padrastro automático)
+### 4.3 AuditTrail huérfano (BusinessLog automático)
 
-Si el `@AuditTrail` no define un `parentCode` resolubles, la librería genera un `BusinessLogContainer` "padrastro" por defecto usando la convención:
+Si el `@AuditTrail` no define un `businessLogCode` resoluble, `FlowWeaverContext` genera un `BusinessLogContainer` automático con código `BL#XXXX-XXXX`.
 
-```
-{application-name}_class_{className}#methodName
-```
+Ese contenedor se reutiliza mientras siga presente en el `ThreadContainer` y se limpia al finalizar el `@AuditTrail` huérfano que lo originó.
 
-Ejemplo: aplicación `payments-service`, método `miMetodo()` dentro de `AService` → `payments-service_class_AService#miMetodo`.
-
-Esto garantiza que todo evento tenga al menos un identificador de flujo padre. Este contenedor huérfano se limpia al final de la ejecución. (Detalle interno del `FlowWeaverContext`; no requiere acción del consumidor.)
+Esto garantiza que todo evento tenga al menos un identificador de `@BusinessLog`. Es un detalle interno del `FlowWeaverContext`; no requiere acción del consumidor.
 
 ---
 
@@ -203,6 +205,42 @@ Esto garantiza que todo evento tenga al menos un identificador de flujo padre. E
 ```
 
 > Si `key` está vacío o no se definen `value`/`defaultValue`, el campo se omite.
+
+### 5.1 Cómo se expone `key` en el frame
+
+`key` se usa **literal**. La librería no la convierte a snake_case, no la recorta y no la deduce del nombre Java del método. En el frame aplanado se le agrega un prefijo fijo según la lista donde se declare:
+
+| Lista | Prefijo | Ejemplo con `key = "userId"` |
+|---|---|---|
+| `@BusinessLog.dataOut` / `@AuditTrail.dataOut` | `data_out_` | `data_out_userId` |
+| `@AuditTrail.dataIn` | `data_in_` | `data_in_userId` |
+| `@AuditTrail.dataInOut` | `data_in_out_` | `data_in_out_userId` |
+
+Ejemplo con la anotación anterior:
+
+```java
+@BusinessLog(
+        dataOut = {
+                @DataParam(key = "userId", value = "response.user.id", defaultValue = "0")
+        }
+)
+```
+
+Produce en `fields`:
+
+```text
+data_out_userId=...
+```
+
+Si quieres excluirlo del frame, el filtro debe usar esa key final completa:
+
+```properties
+flow-weaver.frame.excluded-keys[0]=data_out_userId
+```
+
+Configurar `userId`, `user_id` o `data-out-userId` no coincide y genera un `WARN` de clave ausente. La comparación de `excluded-keys` es exacta, sensible a mayúsculas y posterior al aplanado.
+
+> `excluded-keys` solo filtra el frame. Si la resolución de esa key falló, seguirá apareciendo en la sección `Flow Weaver Errors(...)` o en las resoluciones de `ERROR_DIAG`/`JSON_LINE`, porque todos se alimentan de `requestDTO.getResolutions()`, no de `fields`.
 
 ---
 
@@ -275,10 +313,10 @@ metadata["pedido.id"]         → clave literal que contiene un punto
 
 ## 8. Contexto y propagación
 
-`FlowWeaverContext` mantiene un `ThreadContainer` por ejecución (almacenado en el hilo actual), que agrupa el `BusinessLogContainer` actual y sus `AuditTrailContainer`s hijo.
+`FlowWeaverContext` mantiene un `ThreadContainer` por ejecución (almacenado en el hilo actual) con un único `correlationId`. Dentro pueden coexistir varios `BusinessLogContainer` hermanos, y cada uno agrupa sus propios `AuditTrailContainer`.
 
-- Al interceptar un `@BusinessLog`, se crea/asigna el `BusinessLogContainer` (`assignBusinessLogContainer`) para el flujo.
-- Los `@AuditTrail` vinculados (por `parentCode`) se asocian a ese contenedor padre; los huérfanos crean un "padrastro" automático (ver [sección 4.3](#43-audittrail-huérfano-padrastro-automático)).
-- Al terminar, el contexto se limpia (`clearBusinessLogContainer`).
+- Al interceptar un `@BusinessLog`, se crea/asigna su `BusinessLogContainer` (`assignBusinessLogContainer`).
+- Los `@AuditTrail` vinculados (por `businessLogCode`) se asocian a ese contenedor; los huérfanos crean un `BusinessLog` automático `BL#XXXX-XXXX` (ver [sección 4.3](#43-audittrail-huérfano-businesslog-automático)).
+- Al terminar cada `@BusinessLog` se limpia su contenedor (`clearBusinessLogContainer`). Si el `ThreadContainer` era perezoso y ya no quedan BL, se descarta; los contextos explícitos (`open`/`close`) viven hasta `close()` o hasta salir de `runWith(...)`.
 
-Como el procesamiento del log es **asíncrono**, `AsyncConfig.FlowWeaverTaskDecorator` propaga el `ThreadContainer` padre al hilo secundario **solo si** el hilo hijo no tiene uno propio, y lo limpia al final. Esto preserva la coherencia de contexto entre la ejecución síncrona del método y el log asíncrono.
+Como el procesamiento del log es **asíncrono**, `AsyncConfig.FlowWeaverTaskDecorator` captura un `snapshot()` en el hilo de origen y restaura el contexto en el worker con `runWith(...)`. El worker construye su propio `ThreadContainer` y no comparte el mapa de BLs del hilo de origen. No se usa MDC.

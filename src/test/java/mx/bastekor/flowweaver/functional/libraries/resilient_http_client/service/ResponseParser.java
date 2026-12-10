@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 public class ResponseParser {
 
     @AuditTrail(
-            parentCode = HttpClientConstants.HTTP_CALL,
+            businessLogCode = HttpClientConstants.HTTP_CALL,
             code = HttpClientConstants.PARSE_RESPONSE,
             value = "response.status",
             defaultValue = "0"
