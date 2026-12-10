@@ -16,7 +16,7 @@ public class AccountRepository {
     private TransactionDAO transactionDAO;
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "DEBIT-ACCOUNT",
             defaultDescription = "Aplicando cargo a cuenta de origen",
             defaultValue = "Cargo aplicado correctamente"
@@ -29,7 +29,7 @@ public class AccountRepository {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "CREDIT-ACCOUNT",
             defaultDescription = "Aplicando abono a cuenta destino",
             defaultValue = "Abono aplicado correctamente"
@@ -42,7 +42,7 @@ public class AccountRepository {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "DEBIT-SERVICE",
             defaultDescription = "Aplicando cargo por pago de servicio",
             defaultValue = "Cargo de servicio aplicado correctamente"

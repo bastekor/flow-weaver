@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static mx.bastekor.flowweaver.functional.events.external_event_bridge.constant.BridgeEventConstants.BRIDGE_EXTERNAL_EVENT;
 import static mx.bastekor.flowweaver.functional.events.external_event_bridge.constant.BridgeEventConstants.NORMALIZE_EVENT;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.business-logs.BRIDGE-EXTERNAL-EVENT.data-in-out[4].value=event.source",
         "flow-weaver.business-logs.BRIDGE-EXTERNAL-EVENT.data-in-out[4].default-value=ORIGEN-DESCONOCIDO",
         "flow-weaver.audit-trails.NORMALIZE-EVENT.group=BRIDGE-CONFIG",
-        "flow-weaver.audit-trails.NORMALIZE-EVENT.flow-code=BRIDGE-EXTERNAL-EVENT",
+        "flow-weaver.audit-trails.NORMALIZE-EVENT.business-log-code=BRIDGE-EXTERNAL-EVENT",
         "flow-weaver.audit-trails.NORMALIZE-EVENT.code=NORMALIZE-EVENT",
         "flow-weaver.audit-trails.NORMALIZE-EVENT.mode=DYNAMIC",
         "flow-weaver.audit-trails.NORMALIZE-EVENT.description=args[0].eventId",
@@ -95,7 +96,7 @@ class ExternalEventBridgeTraceTest extends AbstractTraceTest {
         assertFalse(root.getResolutions().get("data_in_out_eventId").isFallback());
         assertEquals("NO-RESUELTO", byCode(BRIDGE_EXTERNAL_EVENT).getFields().get("data_in_out_missing"));
         assertEquals(StatusEnum.INTERNAL_SUCCESS,
-                byCode(BRIDGE_EXTERNAL_EVENT).getFields().get("process-status"));
+                byCode(BRIDGE_EXTERNAL_EVENT).getFields().get(PROCESS_STATUS));
 
         List<FlowWeaverResponse> normalized = byCodeAll(NORMALIZE_EVENT);
         assertEquals(2, normalized.size());
@@ -121,7 +122,7 @@ class ExternalEventBridgeTraceTest extends AbstractTraceTest {
                 .findFirst().orElseThrow();
         assertEquals("ID_ERR#", error.getRequestDTO().getId());
         assertEquals("GC_ERR#", error.getRequestDTO().getGroup());
-        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get(PROCESS_STATUS));
     }
 
     @Test

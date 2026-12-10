@@ -10,7 +10,7 @@ public class LegacyBridgeMapper {
 
     /** DYNAMIC sin entrada en la configuración: fuerza el DTO por default de la librería. */
     @AuditTrail(
-            parentCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
+            businessLogCode = BridgeEventConstants.BRIDGE_EXTERNAL_EVENT,
             code = BridgeEventConstants.LEGACY_BRIDGE_MAP,
             mode = Mode.DYNAMIC,
             defaultValue = "0"

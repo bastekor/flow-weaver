@@ -312,6 +312,7 @@ class SafeSnapshotMapperTest {
         assertEquals("mx.bastekor.flowweaver.mapper.SafeSnapshotMapperTest$ResultDto", signature.getReturnType());
         assertEquals("12ms", signature.getMethodDuration());
         assertEquals(false, signature.isException());
+        assertNull(signature.getExceptionDetail());
         assertEquals("R1", signature.getArgs().get("id"));
         assertNotNull(signature.getResponse());
         assertEquals("OK", signature.getResponse().getStatus());
@@ -335,6 +336,8 @@ class SafeSnapshotMapperTest {
         assertEquals("getResult", signature.getMethodName());
         assertEquals(true, signature.isException());
         assertNull(signature.getResponse());
+        assertNotNull(signature.getExceptionDetail());
+        assertEquals("Saldo insuficiente", signature.getExceptionDetail().get("message"));
     }
 
     // ===================================================================

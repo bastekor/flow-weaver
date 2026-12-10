@@ -88,8 +88,8 @@ class OrderEventPublisherFlowTest {
 
         audits.forEach(audit -> {
             assertNotNull(audit.getCorrelationId());
-            assertTrue(PUBLISH_ORDER_EVENT.equals(audit.getParentCode())
-                    || audit.getParentCode().startsWith("BL#"), audit.getParentCode());
+            assertTrue(PUBLISH_ORDER_EVENT.equals(audit.getBusinessLogCode())
+                    || audit.getBusinessLogCode().startsWith("BL#"), audit.getBusinessLogCode());
             assertFalse(audit.getGroup().isBlank());
         });
 

@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 public class ClientService {
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "VALIDATE-CLIENT",
             defaultDescription = "Validando identidad del cliente",
             defaultValue = "Cliente validado correctamente"

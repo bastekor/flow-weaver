@@ -16,7 +16,6 @@ import java.net.InetAddress;
 import java.util.HashMap;
 import java.util.Map;
 
-import static java.util.Optional.of;
 import static mx.bastekor.flowweaver.util.Util.normalizeInput;
 import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -128,10 +127,27 @@ public final class ResolveHelper {
             return trim(expressionDefault);
         }
         final String normalized = normalizeInput(expression);
-        return of(normalized)
-                .filter(input -> input.startsWith("response") || input.startsWith("exception"))
-                .map(input -> resolveDetailed(jsonRes, null, normalized, expressionDefault, expressionDefault, resolutions))
-                .orElseGet(() -> resolveDetailed(jsonReq, "_fields", normalized, expressionDefault, key, resolutions));
+        return isResponseExpression(normalized)
+                ? resolveDetailed(jsonRes, null, normalized, expressionDefault, key, resolutions)
+                : resolveDetailed(jsonReq, "_fields", normalized, expressionDefault, key, resolutions);
+    }
+
+    /**
+     * Indica si la expresión pertenece al snapshot de salida
+     * ({@code jsonRes}). Las raíces {@code response} y {@code exception} se
+     * consideran salida; cualquier otra raíz pertenece al snapshot de
+     * entrada ({@code jsonReq}).
+     *
+     * @param expression expresión tal como se declaró en la anotación.
+     * @return {@code true} si la expresión apunta a la respuesta o a la
+     * excepción; {@code false} en caso contrario o si es nula/vacía.
+     */
+    public static boolean isResponseExpression(final String expression) {
+        if (isBlank(expression)) {
+            return false;
+        }
+        final String normalized = normalizeInput(expression);
+        return normalized.startsWith("response") || normalized.startsWith("exception");
     }
 
     private static String resolveDetailed(final String json,

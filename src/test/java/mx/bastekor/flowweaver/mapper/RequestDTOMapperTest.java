@@ -108,7 +108,7 @@ class RequestDTOMapperTest {
 
         AuditTrailDTO result = mapper.resolveAuditTrail(auditTrailContainer());
 
-        assertEquals("PARENT", result.getFlowCode());
+        assertEquals("PARENT", result.getBusinessLogCode());
         assertEquals("GROUP", result.getGroup());
         assertEquals("AT", result.getCode());
         assertEquals(Mode.STATIC, result.getMode());
@@ -196,7 +196,7 @@ class RequestDTOMapperTest {
     void buildAuditTrail_withoutResponse_setsEntryPhase() {
         AuditTrailContainer container = new AuditTrailContainer();
         container.setGroup("GROUP");
-        container.setParentCode("PARENT");
+        container.setBusinessLogCode("PARENT");
         container.setCode("AT");
         container.setCorrelationId("ID");
         container.setEntrySignature("entry");
@@ -214,7 +214,7 @@ class RequestDTOMapperTest {
     void buildAuditTrail_withBlankEntrySignature_fallsBackToExitSignature() {
         AuditTrailContainer container = new AuditTrailContainer();
         container.setGroup("GROUP");
-        container.setParentCode("PARENT");
+        container.setBusinessLogCode("PARENT");
         container.setCode("AT");
         container.setCorrelationId("ID");
         container.setEntrySignature(" ");

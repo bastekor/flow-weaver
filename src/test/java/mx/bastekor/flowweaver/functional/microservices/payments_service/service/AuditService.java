@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 public class AuditService {
 
     @AuditTrail(
-            parentCode = "",
+            businessLogCode = "",
             code = "AUDIT-OPERATION",
             defaultDescription = "Registrando operación en auditoría",
             defaultValue = "Operación auditada correctamente"

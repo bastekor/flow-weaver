@@ -10,7 +10,7 @@ public class LegacyHttpClient {
 
     /** DYNAMIC sin entrada en la configuración: fuerza el DTO por default de la librería. */
     @AuditTrail(
-            parentCode = HttpClientConstants.HTTP_CALL,
+            businessLogCode = HttpClientConstants.HTTP_CALL,
             code = HttpClientConstants.LEGACY_HTTP_CALL,
             mode = Mode.DYNAMIC,
             defaultValue = "0"

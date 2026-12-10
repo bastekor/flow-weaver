@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 public class InvoiceBatchRepository {
 
     @AuditTrail(
-            parentCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
+            businessLogCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
             code = InvoiceBatchConstants.PERSIST_INVOICE,
             defaultValue = "guardada"
     )

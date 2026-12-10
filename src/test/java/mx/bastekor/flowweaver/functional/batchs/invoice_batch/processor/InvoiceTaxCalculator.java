@@ -13,7 +13,7 @@ import java.math.RoundingMode;
 public class InvoiceTaxCalculator {
 
     @AuditTrail(
-            parentCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
+            businessLogCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
             code = InvoiceBatchConstants.CALCULATE_TAX,
             mode = Mode.DYNAMIC,
             defaultValue = "0"
@@ -24,7 +24,7 @@ public class InvoiceTaxCalculator {
 
     /** DYNAMIC sin entrada en la configuración: fuerza el DTO por default de la librería. */
     @AuditTrail(
-            parentCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
+            businessLogCode = InvoiceBatchConstants.PROCESS_INVOICE_BATCH,
             code = InvoiceBatchConstants.LEGACY_TAX,
             mode = Mode.DYNAMIC,
             defaultValue = "0"

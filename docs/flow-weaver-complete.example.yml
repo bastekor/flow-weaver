@@ -45,6 +45,8 @@ flow-weaver:
     # Intentos TOTALES de invocación del FlowWeaverResultHandler por evento.
     # Default: 3. Máximo: 10.
     # 0 o negativo => 1 intento + WARN. Mayor que 10 => 10 + WARN.
+    # Un reintento solo es útil si el handler corrige la causa antes de lanzar
+    # una FlowWeaverException recuperable; si no, use max-attempts: 1.
     max-attempts: 3
 
     # Traza por default cuando el handler falla sin recuperación o cuando se
@@ -59,7 +61,11 @@ flow-weaver:
   # --------------------------------------------------------------------------
   frame:
     # DUAL_LINE: claves en una línea y valores en la siguiente.
-    # SINGLE_LINE: pares clave=valor. Default: DUAL_LINE.
+    # SINGLE_LINE: pares clave=valor.
+    # LOG_FMT: logfmt en una línea.
+    # ERROR_DIAG: banner con logfmt + resoluciones agrupadas (jsonReq/jsonRes).
+    # JSON_LINE: una línea JSON compacta con el frame y las resoluciones.
+    # Default: DUAL_LINE.
     output-mode: DUAL_LINE
 
     # Separador entre campos. Default: "|".
@@ -72,17 +78,35 @@ flow-weaver:
     # Omite campos con valor null. Default: false.
     skip-nulls: false
 
-    # Omite campos vacíos o solo espacios. Default: false.
+    # Omite valores vacíos o de solo espacios. Conserva los null.
+    # Default: false.
     skip-blanks: false
+
+    # Omite null, vacíos y solo espacios en una sola pasada.
+    # Si está activo, tiene precedencia sobre skip-nulls y skip-blanks.
+    # Default: false.
+    skip-nulls-and-blanks: false
 
     # Claves aplanadas que se excluyen del frame.
     # Deben coincidir con claves exactas del RequestDTO aplanado, por ejemplo
     # data_in_amount, no con el objeto padre data_in.
     # Una clave configurada que no aparezca en el evento genera un WARN.
     excluded-keys:
-      - appName
-      - appVersion
-      - ipAddress
+      - app_name
+      - app_version
+      - ip_address
+
+    # Sufijos literales de las datas que se excluyen del frame.
+    # La librería antepone data_in_, data_out_ o data_in_out_ según la lista.
+    # Ejemplo: userId en exclude-data-out-keys excluye data_out_userId.
+    # No incluyas el prefijo ni cambies el estilo de la key.
+    # Una entrada ausente en el evento genera un WARN.
+    exclude-data-in-keys:
+      - amount
+    exclude-data-out-keys:
+      - clientId
+    exclude-data-in-out-keys:
+      - currency
 
     # Muestra la sección " - Flow Weaver Errors(...)" si hay resoluciones
     # con error. Default: false.
@@ -96,8 +120,6 @@ flow-weaver:
   # --------------------------------------------------------------------------
   business-logs:
     EXECUTE-PAYMENT:
-      # Se enlaza, pero no participa en el merge de UtilMapper.
-      correlation-id: CORR-1001
       group: PAYMENTS
       code: EXECUTE-PAYMENT
       description: arg[1]
@@ -150,14 +172,13 @@ flow-weaver:
   # NEGOCIO — AUDIT TRAILS DINÁMICOS
   # Prefijo: flow-weaver.audit-trails
   # La clave del mapa debe coincidir con el `code` del @AuditTrail.
-  # flow-code equivale al parentCode del @AuditTrail.
+  # business-log-code equivale al businessLogCode del @AuditTrail.
   # Hereda todos los campos de BusinessLogDTO.
   # --------------------------------------------------------------------------
   audit-trails:
     DEBIT-ACCOUNT:
-      correlation-id: CORR-1002
       group: PAYMENTS
-      flow-code: EXECUTE-PAYMENT
+      business-log-code: EXECUTE-PAYMENT
       code: DEBIT-ACCOUNT
       description: arg[0]
       default-description: Aplicando cargo a cuenta de origen
@@ -184,7 +205,7 @@ flow-weaver:
 
     CREDIT-ACCOUNT:
       group: PAYMENTS
-      flow-code: EXECUTE-PAYMENT
+      business-log-code: EXECUTE-PAYMENT
       code: CREDIT-ACCOUNT
       default-description: Aplicando abono a cuenta destino
       default-value: Abono aplicado correctamente

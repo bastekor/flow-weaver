@@ -13,7 +13,7 @@ import java.util.Map;
  * snapshots (JSON string) que captura el interceptor en tiempo de ejecución.
  * <p>
  * Es un contenedor plano (DTO): la reconstrucción completa la realiza
- * {@code SafeSnapshotMapper#toMethodSignature(String, String, String)} a partir
+ * {@code SafeSnapshotMapper#toMethodSnapshot(String, String, String)} a partir
  * de las "fotos" ({@code mapArgs} y {@code mapObject}) tomadas por
  * {@code SafeSnapshotMapper}, sin depender de los objetos en flujo de ejecución.
  * Todo su contenido es {@code null}-safe: si un dato no pudo reconstruirse
@@ -35,4 +35,7 @@ public class MethodSnapshotDTO<T> {
     private Map<String, Object> args;
     private T response;
     private boolean exception;
+    private Map<String, Object> exceptionDetail;
+    private String originThreadName;
+    private String interceptedThreadName;
 }

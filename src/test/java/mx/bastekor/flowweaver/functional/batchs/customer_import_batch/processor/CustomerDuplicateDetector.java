@@ -20,7 +20,7 @@ public class CustomerDuplicateDetector {
     }
 
     @AuditTrail(
-            parentCode = CustomerImportConstants.IMPORT_CUSTOMERS,
+            businessLogCode = CustomerImportConstants.IMPORT_CUSTOMERS,
             code = CustomerImportConstants.CHECK_DUPLICATE,
             mode = Mode.DYNAMIC,
             description = "args[0].email",

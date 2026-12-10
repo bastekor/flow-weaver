@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static mx.bastekor.flowweaver.functional.libraries.resilient_http_client.constant.HttpClientConstants.EXECUTE_REQUEST;
 import static mx.bastekor.flowweaver.functional.libraries.resilient_http_client.constant.HttpClientConstants.HTTP_CALL;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "flow-weaver.business-logs.HTTP-CALL.data-in-out[4].value=spec.method",
         "flow-weaver.business-logs.HTTP-CALL.data-in-out[4].default-value=ORIGEN-DESCONOCIDO",
         "flow-weaver.audit-trails.EXECUTE-REQUEST.group=HTTP-CONFIG",
-        "flow-weaver.audit-trails.EXECUTE-REQUEST.flow-code=HTTP-CALL",
+        "flow-weaver.audit-trails.EXECUTE-REQUEST.business-log-code=HTTP-CALL",
         "flow-weaver.audit-trails.EXECUTE-REQUEST.code=EXECUTE-REQUEST",
         "flow-weaver.audit-trails.EXECUTE-REQUEST.mode=DYNAMIC",
         "flow-weaver.audit-trails.EXECUTE-REQUEST.description=args[0]",
@@ -93,7 +94,7 @@ class ResilientHttpClientTraceTest extends AbstractTraceTest {
         assertNotNull(root.getResolutions().get("data_in_out_missing").getError());
         assertFalse(root.getResolutions().get("data_in_out_url").isFallback());
         assertEquals("NO-RESUELTO", byCode(HTTP_CALL).getFields().get("data_in_out_missing"));
-        assertEquals(StatusEnum.INTERNAL_SUCCESS, byCode(HTTP_CALL).getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_SUCCESS, byCode(HTTP_CALL).getFields().get(PROCESS_STATUS));
 
         List<FlowWeaverResponse> executions = byCodeAll(EXECUTE_REQUEST);
         assertEquals(2, executions.size());
@@ -119,7 +120,7 @@ class ResilientHttpClientTraceTest extends AbstractTraceTest {
                 .findFirst().orElseThrow();
         assertEquals("ID_ERR#", error.getRequestDTO().getId());
         assertEquals("GC_ERR#", error.getRequestDTO().getGroup());
-        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get("process-status"));
+        assertEquals(StatusEnum.INTERNAL_ERROR, error.getFields().get(PROCESS_STATUS));
     }
 
     @Test

@@ -28,7 +28,7 @@ public final class BusinessLogMapper {
         }
 
         BusinessLogDTO businessLogDTO = new BusinessLogDTO();
-        // Se agrega groupCode y operationCode en caso de que hayan sido vacíos desde @BusinessLog
+        // Se agregan group y code en caso de que hayan sido vacíos desde @BusinessLog
         businessLogDTO.setGroup(businessLogContainer.getGroup());
         businessLogDTO.setCode(businessLogContainer.getCode());
 

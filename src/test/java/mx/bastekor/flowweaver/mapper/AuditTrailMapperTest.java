@@ -55,7 +55,7 @@ class AuditTrailMapperTest {
         AuditTrailDTO result = AuditTrailMapper.createAuditTrailDTO(container);
 
         assertEquals("test-group", result.getGroup());
-        assertEquals("BL-001", result.getFlowCode());
+        assertEquals("BL-001", result.getBusinessLogCode());
         assertEquals("AT-001", result.getCode());
         assertEquals("desc", result.getDescription());
         assertEquals("defaultDesc", result.getDefaultDescription());

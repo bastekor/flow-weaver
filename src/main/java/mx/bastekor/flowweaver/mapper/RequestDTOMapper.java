@@ -64,7 +64,7 @@ public abstract class RequestDTOMapper {
         Map<String, ResolutionResult> resolutions = new HashMap<>();
         RequestDTO requestDTO = map(dto, container.getExitSignature(), container.getResponse(), container.getStatus(), resolutions);
         requestDTO.setResolutions(resolutions);
-        fillInfrastructure(requestDTO);
+        this.fillInfrastructure(requestDTO);
         requestDTO.setPhase(EXIT);
         return requestDTO;
     }

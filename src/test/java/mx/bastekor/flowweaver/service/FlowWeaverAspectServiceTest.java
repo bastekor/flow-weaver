@@ -1,6 +1,5 @@
 package mx.bastekor.flowweaver.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.ToString;
@@ -8,6 +7,8 @@ import mx.bastekor.flowweaver.annotation.BusinessLog;
 import mx.bastekor.flowweaver.annotation.DataParam;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties;
 import mx.bastekor.flowweaver.config.properties.FlowWeaverFrameProperties;
+import mx.bastekor.flowweaver.context.AuditTrailContainer;
+import mx.bastekor.flowweaver.context.BusinessLogContainer;
 import mx.bastekor.flowweaver.dto.AuditTrailDTO;
 import mx.bastekor.flowweaver.dto.BusinessLogDTO;
 import mx.bastekor.flowweaver.dto.FlowWeaverResponse;
@@ -18,11 +19,8 @@ import mx.bastekor.flowweaver.exception.FlowWeaverException;
 import mx.bastekor.flowweaver.handler.FlowWeaverResultHandler;
 import mx.bastekor.flowweaver.mapper.RequestDTOMapper;
 import mx.bastekor.flowweaver.mapper.SafeSnapshotMapper;
-import mx.bastekor.flowweaver.context.AuditTrailContainer;
-import mx.bastekor.flowweaver.context.BusinessLogContainer;
+import mx.bastekor.flowweaver.util.FlowWeaverTemplateResolver;
 import mx.bastekor.flowweaver.util.FrameExtractor;
-import mx.bastekor.flowweaver.util.FrameFormatter;
-import mx.bastekor.flowweaver.util.SafeSerializer;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,16 +30,18 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.env.Environment;
 
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.INTERCEPTED_THREAD_NAME;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.MAPPED_DURATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.METHOD_DURATION;
+import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.ORIGIN_THREAD_NAME;
 import static mx.bastekor.flowweaver.constant.FlowWeaverConstants.PROCESS_STATUS;
 import static mx.bastekor.flowweaver.enums.OutputMode.DUAL_LINE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_ERROR;
@@ -49,11 +49,12 @@ import static mx.bastekor.flowweaver.enums.StatusEnum.EXTERNAL_FAILURE;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_ERROR;
 import static mx.bastekor.flowweaver.enums.StatusEnum.INTERNAL_SUCCESS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -63,21 +64,14 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FlowWeaverAspectServiceTest {
 
-    private static final String MC = json("/snapshots/method-contract.jsonc");
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
     @Mock
     private ProceedingJoinPoint joinPoint;
-
     @Mock
     private MethodSignature methodSignature;
-
-    @Mock
-    private Environment environment;
     @Mock
     private FrameExtractor frameExtractor;
     @Mock
-    private FrameFormatter frameFormatter;
+    private FlowWeaverTemplateResolver templateResolver;
     @Mock
     private RequestDTOMapper requestDTOMapper;
     @Mock
@@ -86,7 +80,6 @@ class FlowWeaverAspectServiceTest {
     private FlowWeaverFrameProperties frameProperties;
     @Mock
     private FlowWeaverResultHandler flowWeaverResultHandler;
-
     @InjectMocks
     private FlowWeaverAspectService flowWeaverAspectService;
 
@@ -95,17 +88,6 @@ class FlowWeaverAspectServiceTest {
         when(behaviorProperties.getMaxDepth()).thenReturn(5);
         when(behaviorProperties.getMaxAttempts()).thenReturn(3);
         when(frameExtractor.extract(any(), anyInt())).thenReturn(new LinkedHashMap<>());
-    }
-
-    private static String json(String resource) {
-        try {
-            var is = Objects.requireNonNull(
-                    FlowWeaverAspectServiceTest.class.getResourceAsStream(resource),
-                    "Resource not found: " + resource);
-            return new String(is.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to read " + resource, e);
-        }
     }
 
     @Test
@@ -151,14 +133,14 @@ class FlowWeaverAspectServiceTest {
         stubUnrecoverableHandler();
 
         when(behaviorProperties.isPrintFallback()).thenReturn(true);
-        when(frameFormatter.format(any(), any())).thenReturn("frame");
+        when(templateResolver.resolve(anyString(), any(), any(), any())).thenReturn(List.of("frame"));
 
         BusinessLogContainer container = new BusinessLogContainer("ID", "GROUP", "CODE");
         container.setExitSignature("{}");
         container.setResponse("{}");
         flowWeaverAspectService.processBusinessLog(container);
 
-        verify(frameFormatter, times(1)).format(any(), any());
+        verify(templateResolver, times(1)).resolve(anyString(), any(), any(), any());
     }
 
     @Test
@@ -172,7 +154,7 @@ class FlowWeaverAspectServiceTest {
         container.setResponse("{}");
         flowWeaverAspectService.processBusinessLog(container);
 
-        verify(frameFormatter, never()).format(any(), any());
+        verify(templateResolver, never()).resolve(anyString(), any(), any(), any());
     }
 
     @Test
@@ -185,14 +167,14 @@ class FlowWeaverAspectServiceTest {
         flowWeaverAspectService.processBusinessLog(businessLogContainer());
 
         verify(flowWeaverResultHandler, times(2)).handle(any());
-        verify(frameFormatter, never()).format(any(), any());
+        verify(templateResolver, never()).resolve(anyString(), any(), any(), any());
     }
 
     @Test
     void stopsAfterMaxAttemptsAndPrintsFallbackWithFixedProperties() {
         when(behaviorProperties.getMaxAttempts()).thenReturn(2);
         when(behaviorProperties.isPrintFallback()).thenReturn(true);
-        when(frameFormatter.format(any(), any())).thenReturn("frame");
+        when(templateResolver.resolve(anyString(), any(), any(), any())).thenReturn(List.of("frame"));
         stubRecoverableHandler();
         doThrow(new FlowWeaverException("reintentable", EXTERNAL_FAILURE, true))
                 .when(flowWeaverResultHandler).handle(any());
@@ -201,7 +183,7 @@ class FlowWeaverAspectServiceTest {
 
         verify(flowWeaverResultHandler, times(2)).handle(any());
         ArgumentCaptor<FlowWeaverFrameProperties> propertiesCaptor = ArgumentCaptor.forClass(FlowWeaverFrameProperties.class);
-        verify(frameFormatter, times(1)).format(any(), propertiesCaptor.capture());
+        verify(templateResolver, times(1)).resolve(anyString(), any(), any(), propertiesCaptor.capture());
         FlowWeaverFrameProperties used = propertiesCaptor.getValue();
         assertTrue(used.isShowErrors());
         assertEquals(DUAL_LINE, used.getOutputMode());
@@ -231,7 +213,7 @@ class FlowWeaverAspectServiceTest {
         flowWeaverAspectService.processBusinessLog(businessLogContainer());
 
         verify(flowWeaverResultHandler, times(2)).handle(any());
-        verify(frameFormatter, never()).format(any(), any());
+        verify(templateResolver, never()).resolve(anyString(), any(), any(), any());
         ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
         verify(flowWeaverResultHandler, times(2)).handle(responseCaptor.capture());
         assertEquals(INTERNAL_SUCCESS, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
@@ -240,7 +222,7 @@ class FlowWeaverAspectServiceTest {
     @Test
     void internalErrorRecoverableWithoutSeparatorStopsAndPrintsFallback() {
         when(behaviorProperties.isPrintFallback()).thenReturn(true);
-        when(frameFormatter.format(any(), any())).thenReturn("frame");
+        when(templateResolver.resolve(anyString(), any(), any(), any())).thenReturn(List.of("frame"));
         stubRecoverableHandler();
         doThrow(new FlowWeaverException("fallo interno", INTERNAL_ERROR, true))
                 .when(flowWeaverResultHandler).handle(any());
@@ -248,7 +230,7 @@ class FlowWeaverAspectServiceTest {
         flowWeaverAspectService.processBusinessLog(businessLogContainer());
 
         verify(flowWeaverResultHandler, times(1)).handle(any());
-        verify(frameFormatter, times(1)).format(any(), any());
+        verify(templateResolver, times(1)).resolve(anyString(), any(), any(), any());
         ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
         verify(flowWeaverResultHandler).handle(responseCaptor.capture());
         assertEquals(INTERNAL_ERROR, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
@@ -257,7 +239,7 @@ class FlowWeaverAspectServiceTest {
     @Test
     void internalErrorNotRecoverableStopsAndPrintsFallback() {
         when(behaviorProperties.isPrintFallback()).thenReturn(true);
-        when(frameFormatter.format(any(), any())).thenReturn("frame");
+        when(templateResolver.resolve(anyString(), any(), any(), any())).thenReturn(List.of("frame"));
         stubRecoverableHandler();
         doThrow(new FlowWeaverException("fallo interno", INTERNAL_ERROR))
                 .when(flowWeaverResultHandler).handle(any());
@@ -265,7 +247,7 @@ class FlowWeaverAspectServiceTest {
         flowWeaverAspectService.processBusinessLog(businessLogContainer());
 
         verify(flowWeaverResultHandler, times(1)).handle(any());
-        verify(frameFormatter, times(1)).format(any(), any());
+        verify(templateResolver, times(1)).resolve(anyString(), any(), any(), any());
         ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
         verify(flowWeaverResultHandler).handle(responseCaptor.capture());
         assertEquals(INTERNAL_ERROR, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
@@ -281,17 +263,35 @@ class FlowWeaverAspectServiceTest {
         flowWeaverAspectService.processBusinessLog(businessLogContainer());
 
         verify(flowWeaverResultHandler, times(1)).handle(any());
-        verify(frameFormatter, never()).format(any(), any());
+        verify(templateResolver, never()).resolve(anyString(), any(), any(), any());
         ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
         verify(flowWeaverResultHandler).handle(responseCaptor.capture());
         assertEquals(EXTERNAL_ERROR, responseCaptor.getValue().getFields().get(PROCESS_STATUS));
     }
 
     @Test
+    void handlerReceivesDerivedFieldsAlreadyResolved() {
+        stubRecoverableHandler();
+        BusinessLogContainer container = businessLogContainer();
+        container.setOriginThreadName("origin-thread");
+        container.setInterceptedThreadName("intercepted-thread");
+
+        flowWeaverAspectService.processBusinessLog(container);
+
+        ArgumentCaptor<FlowWeaverResponse> responseCaptor = ArgumentCaptor.forClass(FlowWeaverResponse.class);
+        verify(flowWeaverResultHandler).handle(responseCaptor.capture());
+        Map<String, Object> fields = responseCaptor.getValue().getFields();
+        assertTrue(fields.containsKey(METHOD_DURATION));
+        assertTrue(fields.containsKey(MAPPED_DURATION));
+        assertEquals("origin-thread", fields.get(ORIGIN_THREAD_NAME));
+        assertEquals("intercepted-thread", fields.get(INTERCEPTED_THREAD_NAME));
+    }
+
+    @Test
     void processAuditTrail_fillsResponseAndCallsHandler() {
         AuditTrailContainer container = new AuditTrailContainer();
         container.setGroup("GROUP");
-        container.setParentCode("PARENT");
+        container.setBusinessLogCode("PARENT");
         container.setCode("AT");
         container.setCorrelationId("ID");
         container.setEntrySignature("{}");
@@ -340,7 +340,7 @@ class FlowWeaverAspectServiceTest {
         flowWeaverAspectService.processBusinessLog(businessLogContainer());
 
         verify(flowWeaverResultHandler, times(2)).handle(any());
-        verify(frameFormatter, never()).format(any(), any());
+        verify(templateResolver, never()).resolve(anyString(), any(), any(), any());
     }
 
     @Test
@@ -401,12 +401,6 @@ class FlowWeaverAspectServiceTest {
                 .when(flowWeaverResultHandler).handle(any());
     }
 
-    private static String buildSnapshot(int maxDepth, Object arg0) throws Exception {
-        Map<String, Object> root = new LinkedHashMap<>();
-        root.put("args0", SafeSerializer.rawValue(arg0, 0, maxDepth));
-        return MAPPER.writeValueAsString(root);
-    }
-
     private BusinessLog getBusinessLogAnnotation(Method method) {
         return method.getAnnotation(BusinessLog.class);
     }
@@ -446,16 +440,5 @@ class FlowWeaverAspectServiceTest {
     static class Money {
         private String currency;
         private BigDecimal amount;
-    }
-
-    @Getter
-    @AllArgsConstructor
-    static class CustomEx extends RuntimeException {
-        private String errorCode;
-
-        public CustomEx(String message, String errorCode) {
-            super(message);
-            this.errorCode = errorCode;
-        }
     }
 }

@@ -1,18 +1,35 @@
 <configuration>
+    <statusListener class="ch.qos.logback.core.status.NopStatusListener"/>
+
+    <!--
+        Configuracion de logging SOLO para tests.
+        Logback la detecta automaticamente al estar en src/test/resources/logback-test.xml,
+        tanto en tests planos como en los que arrancan Spring Boot.
+
+        Formato de una sola linea para no inyectar saltos/espacios en cada evento.
+        Colores ANSI: nivel, logger e hilo.
+    -->
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>
-                %d{yyyy-MM-dd HH:mm:ss} [flow-weaver,%X{flow-weaver-context-id}] %-5level %logger{50} - %msg%n
-            </pattern>
+            <pattern>%d{HH:mm:ss.SSS} %highlight(%-5level) %cyan(%logger{36}) [%thread] - %msg%n</pattern>
         </encoder>
     </appender>
 
-    <!-- DEBUG para tu paquete -->
+    <!--
+        Los tests de estas clases adjuntan ListAppender para verificar los logs.
+        Se mantiene el nivel pero no se enlaza STDOUT para no duplicar en consola
+        las rutas de error esperadas.
+    -->
+    <logger name="mx.bastekor.flowweaver.service.FlowWeaverAspectService" level="DEBUG" additivity="false"/>
+    <logger name="mx.bastekor.flowweaver.util.FrameFormatter" level="DEBUG" additivity="false"/>
+    <!-- Las pruebas de validación provocan warnings esperados. -->
+    <logger name="mx.bastekor.flowweaver.config.properties.FlowWeaverBehaviorProperties" level="DEBUG" additivity="false"/>
+
+    <!-- Trazas de FlowWeaver; el resto queda en WARN para mantener la salida legible -->
     <logger name="mx.bastekor.flowweaver" level="DEBUG" additivity="false">
         <appender-ref ref="STDOUT"/>
     </logger>
 
-    <!-- El resto solo en WARN -->
     <root level="WARN">
         <appender-ref ref="STDOUT"/>
     </root>

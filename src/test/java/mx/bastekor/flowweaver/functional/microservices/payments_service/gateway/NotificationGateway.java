@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 public class NotificationGateway {
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "SEND-EMAIL",
             defaultDescription = "Enviando notificación por correo electrónico",
             defaultValue = "Correo enviado exitosamente"
@@ -18,7 +18,7 @@ public class NotificationGateway {
     }
 
     @AuditTrail(
-            parentCode = "EXECUTE-PAYMENT",
+            businessLogCode = "EXECUTE-PAYMENT",
             code = "SEND-SMS",
             defaultDescription = "Enviando notificación por SMS",
             defaultValue = "SMS enviado exitosamente"

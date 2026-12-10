@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 public class RemoteExecutor {
 
     @AuditTrail(
-            parentCode = HttpClientConstants.HTTP_CALL,
+            businessLogCode = HttpClientConstants.HTTP_CALL,
             code = HttpClientConstants.EXECUTE_REQUEST,
             mode = Mode.DYNAMIC,
             defaultValue = "0",

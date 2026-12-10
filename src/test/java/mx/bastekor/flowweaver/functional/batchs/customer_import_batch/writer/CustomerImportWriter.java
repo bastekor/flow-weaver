@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class CustomerImportWriter {
 
     @AuditTrail(
-            parentCode = CustomerImportConstants.IMPORT_CUSTOMERS,
+            businessLogCode = CustomerImportConstants.IMPORT_CUSTOMERS,
             code = CustomerImportConstants.SAVE_CUSTOMER,
             defaultValue = "guardado"
     )
