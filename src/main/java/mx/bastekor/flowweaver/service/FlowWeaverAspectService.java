@@ -66,8 +66,7 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
 
     private void sendHandler(final String methodDuration, final Object object) {
         final Instant start = Instant.now();
-        final FlowWeaverResponse rs = new FlowWeaverResponse();
-        this.fillFlowWeaverResponse(object, rs, methodDuration);
+        final FlowWeaverResponse rs = this.fillFlowWeaverResponse(object, methodDuration);
         boolean bool = true;
         int count = 1;
 
@@ -122,8 +121,9 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
         }
     }
 
-    private void fillFlowWeaverResponse(final Object object, final FlowWeaverResponse rs, final String methodDuration) {
+    private FlowWeaverResponse fillFlowWeaverResponse(final Object object, final String methodDuration) {
 
+        final FlowWeaverResponse rs = new FlowWeaverResponse();
         final Map<String, Object> fields = new LinkedHashMap<>();
         fields.put(PROCESS_STATUS, INTERNAL_SUCCESS);
 
@@ -160,6 +160,7 @@ public class FlowWeaverAspectService implements IFlowWeaverAspectService {
         // Se agrega aplanado de requestDTO
         fields.putAll(frameExtractor.extract(rs.getRequestDTO(), behaviorProperties.getMaxDepth()));
         rs.setFields(fields);
+        return rs;
     }
 
     private void fillWithContainer(final String signature,
